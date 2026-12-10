@@ -154,6 +154,7 @@
     $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : '천천히 읽고 골라 보세요!';
     q.tried = [];
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
+    prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))]);
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
   const VOW = { 'ㅏ': '아', 'ㅐ': '애', 'ㅑ': '야', 'ㅒ': '얘', 'ㅓ': '어', 'ㅔ': '에', 'ㅕ': '여', 'ㅖ': '예', 'ㅗ': '오', 'ㅘ': '와', 'ㅙ': '왜', 'ㅚ': '외', 'ㅛ': '요', 'ㅜ': '우', 'ㅝ': '워', 'ㅞ': '웨', 'ㅟ': '위', 'ㅠ': '유', 'ㅡ': '으', 'ㅢ': '의', 'ㅣ': '이' };
@@ -387,6 +388,7 @@
       ${fin ? `<div class="nfin">🎉 다 했어요! ${nu.acts.some((_, i) => !nu.done.has(i)) ? '다른 놀이도 해 볼까요?' : '오늘 놀이를 모두 마쳤어요!'}</div>` : ''}`;
     $('nPlay').querySelectorAll('.spk').forEach(b => b.onclick = () => say(b.dataset.say));
     const did = $('nDid'); if (did) did.onclick = nuriStep;
+    prefetch([a.title, ...(a.materials.length ? ['준비물은 ' + a.materials.join(', ') + '이에요'] : []), ...a.steps]);
     stopVoice();
   }
   async function nuriStep() {
@@ -432,33 +434,53 @@
   $('engineBg').onclick = e => { if (e.target === $('engineBg')) engineClose(); };
   $('engChip').onclick = engineOpen;
 
-  // ── 음성: 집 PC 엔진 목소리(MeloTTS) → 안 되면 브라우저 음성 ──
-  let voiceOk = 'speechSynthesis' in window, engineVoice = true, seq = 0, curAudio = null;
-  const clips = new Map();
-  function stopVoice() { seq++; try { speechSynthesis.cancel(); } catch (e) {} if (curAudio) { curAudio.pause(); curAudio = null; } }
+  // ── 음성: 집 PC 엔진 목소리(MeloTTS) → 엔진이 꺼졌을 때만 브라우저 음성 ──
+  // 휴대폰·태블릿은 누른 순간이 지나면 소리를 막으므로, 같은 재생기 하나를 처음 누를 때 열어 두고 계속 씀
+  let voiceOk = 'speechSynthesis' in window, engineOffUntil = 0, seq = 0;
+  const player = new Audio(); player.preload = 'auto';
+  const SILENT = (() => { const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); })();
+  let audioReady = false;
+  function unlock() { if (audioReady) return; audioReady = true; try { player.src = SILENT; player.play().catch(() => { audioReady = false; }); } catch (e) { audioReady = false; } }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
+  const clips = new Map();   // 문장 → 음성 주소(Promise), 같은 문장은 한 번만 받음
+  function stopVoice() { seq++; try { speechSynthesis.cancel(); } catch (e) {} try { player.pause(); } catch (e) {} }
   function browserSay(text) {
     if (!voiceOk) return;
     try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) { voiceOk = false; }
   }
-  async function engineClip(text) {
+  function engineClip(text) {
     if (clips.has(text)) return clips.get(text);
-    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 9000);
-    try {
-      const r = await Auth.raw('/api/tts', { method: 'POST', body: JSON.stringify({ text }), signal: ctrl.signal });
-      if (!r.ok) { if (r.status === 503) engineVoice = false; return null; }
-      const url = URL.createObjectURL(await r.blob()); clips.set(text, url); return url;
-    } catch (e) { return null; } finally { clearTimeout(t); }
+    const p = (async () => {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const r = await Auth.raw('/api/tts', { method: 'POST', body: JSON.stringify({ text }), signal: ctrl.signal });
+        if (!r.ok) { if (r.status === 503) engineOffUntil = Date.now() + 60000; return null; }   // 꺼졌으면 1분 뒤 다시 시도
+        return URL.createObjectURL(await r.blob());
+      } catch (e) { return null; } finally { clearTimeout(t); }
+    })();
+    clips.set(text, p); p.then(u => { if (!u) clips.delete(text); });
+    return p;
+  }
+  // 문제가 뜨면 문제·보기 음성을 미리 받아 둠 (자동 재생은 안 함)
+  let preQ = Promise.resolve();
+  function prefetch(texts) {
+    if (Date.now() < engineOffUntil) return;
+    texts.filter(Boolean).forEach(t => { preQ = preQ.then(() => Date.now() < engineOffUntil ? null : engineClip(t)); });
   }
   async function say(text) {
     if (!text) return;
-    stopVoice(); const my = seq;
-    if (engineVoice) {
+    stopVoice(); const my = seq; unlock();
+    if (Date.now() >= engineOffUntil) {
       const url = await engineClip(text);
       if (my !== seq) return;                       // 그 사이 다른 문장을 읽기 시작함
-      if (url) { curAudio = new Audio(url); curAudio.play().catch(() => browserSay(text)); return; }
+      if (url) { player.src = url; player.play().catch(() => browserSay(text)); return; }
     }
-    browserSay(text);
+    if (my === seq) browserSay(text);
   }
+
 
   // ── 로그인 연동 ──
   function onAuth() {

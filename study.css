@@ -89,3 +89,5 @@
 @media(max-width:760px){.enbtns{grid-template-columns:1fr}.modal.engine .sub{font-size:15px}.modal.engine h2{font-size:24px}}
 .earn{margin:-4px 0 14px;background:linear-gradient(90deg,#fff3c9,#ffe7a3);border:1px solid #f3c552;border-radius:16px;padding:10px 12px;display:flex;align-items:center;justify-content:center;gap:8px;font:18px Jua;color:#7a4a00;flex-wrap:wrap}.earn small{font:13px 'Gowun Dodum';font-weight:bold;color:#a0701a}
 .earn.off{background:#f4efe9;border-color:#e3d6cb;color:#7a6250}.earn.off small{color:#8b7563}
+.helper .helperav{width:124px;height:124px;flex:0 0 124px;margin:0 auto;border-width:4px;background-size:323px 222px;background-position:-150px -49px}
+@media(max-width:760px){.helper .helperav{width:86px;height:86px;flex-basis:86px;background-size:224px 154px;background-position:-104px -34px}}

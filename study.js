@@ -114,6 +114,8 @@
   function resume(s) { q = { ...s, t0: Date.now() }; q.idx = q.results.findIndex(x => x === null); if (q.idx < 0) q.idx = N - 1; q.tried = []; openQuiz(); }
 
   function openQuiz() {
+    const girl = Auth.user() === 'ain';
+    $('helperImg').hidden = girl; $('helperGirl').hidden = !girl;
     $('app').hidden = true; $('quiz').hidden = false; window.scrollTo(0, 0);
     if (history.state?.quiz !== true) history.pushState({ quiz: true }, '');
     const B = BOOKS[q.book];

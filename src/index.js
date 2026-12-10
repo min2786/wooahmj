@@ -612,6 +612,41 @@ async function api(req, env, path, ctx) {
     return imageFile(req, env, ctx, u, path.slice('/api/img/'.length));
   }
 
+  // 홈 화면: 로그인한 아이에 맞춘 진도·오늘 할 일·교재·리포트 (보호자는 두 아이 요약)
+  if (path === '/api/home' && m === 'GET') {
+    const u = await sessionUser(req, env);
+    if (!u) return json({ error: 'unauthorized' }, 401);
+    const today = kstDay(), dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
+    const monday = new Date(Date.parse(today + 'T00:00:00Z') - dow * 86400e3).toISOString().slice(0, 10);
+    const monTs = Math.floor((Date.parse(monday + 'T00:00:00Z') - 9 * 3600e3) / 1000), mid = KST_MIDNIGHT();
+    const kids = (await env.DB.prepare(`SELECT u.id, u.name, u.nickname, (SELECT COUNT(*) FROM study_days d WHERE d.user_id = u.id AND d.day >= ?) AS week_days
+      FROM users u WHERE u.role = 'child' ORDER BY u.rowid`).bind(monday).all()).results;
+    const out = { today, kids, week_goal: 5, me: null };
+    if (u.role === 'child') {
+      const [att, nuri, day, prog, week] = await env.DB.batch([
+        env.DB.prepare('SELECT book, COUNT(*) AS n, SUM(correct * 2 >= total) AS ok FROM attempts WHERE user_id = ? AND created_at >= ? GROUP BY book').bind(u.id, mid),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM nuri_log WHERE user_id = ? AND done_at >= ?').bind(u.id, mid),
+        env.DB.prepare('SELECT seconds FROM study_days WHERE user_id = ? AND day = ?').bind(u.id, today),
+        env.DB.prepare('SELECT book, COUNT(*) AS done, SUM(stars) AS stars FROM progress WHERE user_id = ? AND stars >= 1 GROUP BY book').bind(u.id),
+        env.DB.prepare('SELECT book, SUM(correct) AS c, SUM(total) AS t FROM attempts WHERE user_id = ? AND created_at >= ? GROUP BY book').bind(u.id, monTs),
+      ]);
+      const A = Object.fromEntries(att.results.map(r => [r.book, r])), mins = Math.floor(((day.results[0] || {}).seconds || 0) / 60);
+      const todo = u.id === 'inwoo'
+        ? [['맞춤 수학 한 세트 풀기', !!A['e-math']], ['맞춤 국어 한 주제 풀기', !!A['e-kor']], ['10분 이상 공부하기', mins >= 10]]
+        : [['오늘의 놀이 하나 하기', nuri.results[0].n > 0], ['연습 교재 한 단원 풀기', ['kor', 'math', 'hangul', 'creative'].some(b => A[b])], ['10분 이상 공부하기', mins >= 10]];
+      out.me = { id: u.id, name: u.name, minutes: mins, todo: todo.map(([t, done]) => ({ text: t, done })),
+        books: Object.fromEntries(prog.results.map(r => [r.book, { done: r.done, stars: r.stars }])),
+        week: Object.fromEntries(week.results.map(r => [r.book, { correct: r.c, total: r.t }])) };
+      if (u.id === 'inwoo' && engineConfigured(env)) {
+        try {
+          const { d } = await engineJson(env, u.id, '/api/v1/questions/progress/' + ENGINE_PROFILE[u.id], undefined, 5000);
+          out.me.math = ['addition', 'subtraction'].map(t => { const lv = d.topics?.[t]?.current_level; return { topic: t, index: MATH_LADDER.indexOf(lv), label: MATH_LADDER_KO[MATH_LADDER.indexOf(lv)] || null }; });
+        } catch { out.me.math = null; }
+      }
+    }
+    return json(out);
+  }
+
   if (path === '/api/engine/status' && m === 'GET') {
     if (!(await sessionUser(req, env))) return json({ error: 'unauthorized' }, 401);
     return json(await engineStatus(env));

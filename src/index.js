@@ -102,6 +102,25 @@ async function studyApi(req, env, path, u) {
   return null;
 }
 
+
+// ── 공부 엔진 (집 PC, Cloudflare Tunnel + Workers VPC) ──────────────
+// env.ENGINE: VPC Service 바인딩 (배포용). env.ENGINE_URL: 로컬 개발용 주소.
+const engineConfigured = env => !!(env.ENGINE || env.ENGINE_URL);
+async function engineFetch(env, path, init = {}, timeoutMs = 4000) {
+  const url = (env.ENGINE_URL || 'http://engine') + path;
+  const headers = new Headers(init.headers || {});
+  if (env.ENGINE_API_KEY) headers.set('X-API-Key', env.ENGINE_API_KEY);
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await (env.ENGINE && !env.ENGINE_URL ? env.ENGINE.fetch(url, { ...init, headers, signal: ctrl.signal }) : fetch(url, { ...init, headers, signal: ctrl.signal }));
+  } finally { clearTimeout(t); }
+}
+async function engineStatus(env) {
+  if (!engineConfigured(env)) return { configured: false, online: false };
+  try { const r = await engineFetch(env, '/health'); return { configured: true, online: r.ok }; }
+  catch { return { configured: true, online: false }; }
+}
+
 async function api(req, env, path) {
   const m = req.method;
 
@@ -153,6 +172,11 @@ async function api(req, env, path) {
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(u.id, u.token),
     ]);
     return json({ ok: true });
+  }
+
+  if (path === '/api/engine/status' && m === 'GET') {
+    if (!(await sessionUser(req, env))) return json({ error: 'unauthorized' }, 401);
+    return json(await engineStatus(env));
   }
 
   if (path.startsWith('/api/study/')) {

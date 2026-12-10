@@ -3,7 +3,7 @@
 <main class="sp" id="app">
 <div class="crumb"><a href="/">홈</a>›<b>공부하기</b></div>
 <section class="shero"><div class="tx"><h1 id="hello">오늘은 <em>뭘 공부할까?</em></h1><p>교재를 고르고 한 단원씩 차근차근 풀어 봐요!</p>
-<div class="chips"><span class="chip">📝 오늘 목표 <i id="goal">2단원</i></span><span class="chip">⏱ 공부한 시간 <i id="mins">0분</i></span><span class="chip">⭐ 받은 별 <i id="stars">0개</i></span></div></div>
+<div class="chips"><span class="chip">📝 오늘 목표 <i id="goal">2단원</i></span><span class="chip">⏱ 공부한 시간 <i id="mins">0분</i></span><span class="chip">⭐ 받은 별 <i id="stars">0개</i></span><button class="engchip" id="engChip" type="button">🖥️ 집 컴퓨터 꺼짐</button></div></div>
 <img class="art" src="/img/family.png" alt="남매와 토끼가 책을 읽는 삽화"><aside class="week"><h2>이번 주 공부 도장</h2><div class="days" id="days"></div><div class="wstars" id="streak">오늘도 같이 공부해요!</div></aside></section>
 <div class="row2">
 <section class="card"><h3><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>이어서 하기</h3><div id="cont"></div></section>
@@ -18,6 +18,10 @@
 <section class="card"><div class="score2"><div><b class="ok" id="sOk">0</b><span>맞았어요</span></div><div><b class="re" id="sRe">0</b><span>다시 해요</span></div><div><b class="st" id="sSt">10</b><span>남은 문제</span></div></div></section>
 <div class="tools2"><button id="qSay">🔊 문제 듣기</button><button id="qHint">💡 힌트 보기</button></div></aside></div></main>
 <div class="donebg" id="done" hidden><div class="finish"><div class="big" id="dStars"></div><h2 id="dTitle"></h2><p id="dMsg"></p><div class="sum"><div><b id="dScore"></b><span>맞힌 문제</span></div><div><b id="dTime"></b><span>걸린 시간</span></div><div><b id="dGain"></b><span>받은 별</span></div></div><div class="btns"><button class="b1" id="dRetry">다시 풀기</button><button class="b2" id="dNext">다음 단원 ›</button></div></div></div>
+<div class="modalbg" id="engineBg" role="dialog" aria-modal="true" aria-labelledby="engineTitle"><div class="modal engine"><button class="close" id="engineClose" aria-label="닫기">✕</button>
+<img src="/img/robot.png" alt="" class="enrobot"><h2 id="engineTitle">집 컴퓨터가 <em>꺼져 있어요</em></h2>
+<p class="sub">엄마·아빠에게 <b>집 컴퓨터를 켜 달라고</b> 말해 주세요.<br>컴퓨터가 켜지면 나에게 꼭 맞는 문제가 나와요!</p>
+<div class="enbtns"><button class="b1" id="engineRetry">다시 확인하기</button><button class="b2" id="engineOk">연습 문제로 공부하기</button></div><div class="msg" id="engineMsg"></div></div></div>
 <div class="gate" id="gate" hidden><div class="gatecard"><span class="avatar boy-avatar"></span><span class="avatar girl-avatar"></span><h2>로그인하고 공부해요!</h2><p>내 이름을 고르면 공부한 기록이 저장돼요</p><button id="gateBtn">로그인하기</button></div></div>
 <script src="/auth.js"></script><script src="/content.js"></script><script src="/study.js"></script>
 </body></html>

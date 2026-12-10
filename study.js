@@ -30,6 +30,7 @@
     if (r.status === 401) return Auth.expired();
     if (r.error) { $('cont').innerHTML = '<p class="cont">기록을 불러오지 못했어요. 새로고침해 주세요.</p>'; return; }
     st = r;
+    checkEngine();
     if (!sel) {
       const params = new URLSearchParams(location.search).get('book');
       const last = [...st.progress].sort((a, b) => b.last_at - a.last_at)[0];
@@ -209,6 +210,24 @@
     const local = st?.progress.find(p => p.book === book && p.unit === unit);
     if (st) { if (local) local.stars = r.best_stars; else st.progress.push({ book, unit, stars: r.best_stars, last_at: Date.now() / 1000 }); }
   }
+
+  // ── 공부 엔진 연결 확인 (집 PC가 꺼져 있으면 안내 팝업) ──
+  let engineChecked = false;
+  async function checkEngine(force) {
+    if (engineChecked && !force) return; engineChecked = true;
+    const r = await Auth.call('/api/engine/status');
+    const down = r.configured && !r.online;
+    $('engChip').classList.toggle('on', !!down);
+    if (force) { $('engineMsg').className = 'msg' + (down ? '' : ' ok'); $('engineMsg').textContent = down ? '아직 꺼져 있어요. 켠 뒤 1~2분 기다렸다가 다시 눌러 주세요' : '컴퓨터가 켜졌어요! 이제 맞춤 문제를 받을 수 있어요'; if (!down) setTimeout(engineClose, 1200); return; }
+    if (down) engineOpen();
+  }
+  function engineOpen() { $('engineMsg').textContent = ''; $('engineBg').classList.add('open'); }
+  function engineClose() { $('engineBg').classList.remove('open'); }
+  window.WooahEngineDown = engineOpen;   // 엔진 호출이 실패할 때도 같은 팝업
+  $('engineRetry').onclick = () => checkEngine(true);
+  $('engineOk').onclick = engineClose; $('engineClose').onclick = engineClose;
+  $('engineBg').onclick = e => { if (e.target === $('engineBg')) engineClose(); };
+  $('engChip').onclick = engineOpen;
 
   // ── 음성 ──
   let voiceOk = 'speechSynthesis' in window;

@@ -443,7 +443,7 @@
     v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
     return URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); })();
   let audioReady = false;
-  function unlock() { if (audioReady) return; audioReady = true; try { player.src = SILENT; player.play().catch(() => { audioReady = false; }); } catch (e) { audioReady = false; } }
+  function unlock() { if (audioReady) return; audioReady = true; try { player.src = SILENT; player.play().catch(e => { if (e?.name !== 'AbortError') audioReady = false; }); } catch (e) { audioReady = false; } }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
   const clips = new Map();   // 문장 → 음성 주소(Promise), 같은 문장은 한 번만 받음
   function stopVoice() { seq++; try { speechSynthesis.cancel(); } catch (e) {} try { player.pause(); } catch (e) {} }
@@ -500,7 +500,7 @@
     if (Date.now() >= engineOffUntil) {
       const url = await engineClip(text);
       if (my !== seq) return;                       // 그 사이 다른 문장을 읽기 시작함
-      if (url) { player.src = url; player.play().catch(() => browserSay(text)); return; }
+      if (url) { player.src = url; player.play().catch(e => { if (my === seq && e?.name !== 'AbortError') browserSay(text); }); return; }   // 다른 문장으로 넘어가며 멈춘 건 무시
     }
     if (my === seq) browserSay(text);
   }

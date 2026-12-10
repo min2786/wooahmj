@@ -16,5 +16,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  "vpc_services": [
+    { "binding": "ENGINE", "service_id": "01a260f7-63ef-7991-af4a-3df0c7953c3d", "remote": true }
+  ],
   "observability": { "enabled": true }
 }

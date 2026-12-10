@@ -124,7 +124,7 @@
   }
   function closeQuiz(fromPop) {
     if (q) { saveSession(); q = null; }
-    try { speechSynthesis.cancel(); } catch (e) {}
+    stopVoice();
     $('quiz').hidden = true; $('done').hidden = true; $('app').hidden = false;
     if (!fromPop && history.state?.quiz) history.back();
     load();
@@ -179,7 +179,7 @@
     q.idx++; saveSession(); show();
   };
   $('qHint').onclick = () => { $('qHelp').textContent = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
-  $('qSay').onclick = () => say(q.qs[q.idx].say, true);
+  $('qSay').onclick = () => say(q.qs[q.idx].say);
   $('qBack').onclick = () => closeQuiz(false);
   window.addEventListener('popstate', () => { if (!$('quiz').hidden) closeQuiz(true); });
 
@@ -241,11 +241,32 @@
   $('engineBg').onclick = e => { if (e.target === $('engineBg')) engineClose(); };
   $('engChip').onclick = engineOpen;
 
-  // ── 음성 ──
-  let voiceOk = 'speechSynthesis' in window;
-  function say(text, force) {
-    if (!voiceOk || !text) return;
-    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) { if (force) voiceOk = false; }
+  // ── 음성: 집 PC 엔진 목소리(MeloTTS) → 안 되면 브라우저 음성 ──
+  let voiceOk = 'speechSynthesis' in window, engineVoice = true, seq = 0, curAudio = null;
+  const clips = new Map();
+  function stopVoice() { seq++; try { speechSynthesis.cancel(); } catch (e) {} if (curAudio) { curAudio.pause(); curAudio = null; } }
+  function browserSay(text) {
+    if (!voiceOk) return;
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) { voiceOk = false; }
+  }
+  async function engineClip(text) {
+    if (clips.has(text)) return clips.get(text);
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 9000);
+    try {
+      const r = await Auth.raw('/api/tts', { method: 'POST', body: JSON.stringify({ text }), signal: ctrl.signal });
+      if (!r.ok) { if (r.status === 503) engineVoice = false; return null; }
+      const url = URL.createObjectURL(await r.blob()); clips.set(text, url); return url;
+    } catch (e) { return null; } finally { clearTimeout(t); }
+  }
+  async function say(text) {
+    if (!text) return;
+    stopVoice(); const my = seq;
+    if (engineVoice) {
+      const url = await engineClip(text);
+      if (my !== seq) return;                       // 그 사이 다른 문장을 읽기 시작함
+      if (url) { curAudio = new Audio(url); curAudio.play().catch(() => browserSay(text)); return; }
+    }
+    browserSay(text);
   }
 
   // ── 로그인 연동 ──

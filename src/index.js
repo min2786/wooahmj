@@ -111,21 +111,77 @@ async function studyApi(req, env, path, u) {
 
 
 // ── 공부 엔진 (집 PC, Cloudflare Tunnel + Workers VPC) ──────────────
-// env.ENGINE: VPC Service 바인딩 (배포용). env.ENGINE_URL: 로컬 개발용 주소.
-const engineConfigured = env => !!(env.ENGINE || env.ENGINE_URL);
-async function engineFetch(env, path, init = {}, timeoutMs = 4000) {
-  const url = (env.ENGINE_URL || 'http://engine') + path;
+// env.ENGINE: VPC Service 바인딩. env.ENGINE_URL: 로컬 개발용 주소. env.ENGINE_API_KEY: 보호자 키(비밀 변수).
+const ENGINE_PROFILE = { inwoo: 'HYO_PROFILE_001', ain: 'HYO_PROFILE_002' };
+const engineConfigured = env => !!((env.ENGINE || env.ENGINE_URL) && env.ENGINE_API_KEY);
+async function engineFetch(env, path, init = {}, { timeoutMs = 8000, learnerToken = null } = {}) {
+  const url = (env.ENGINE_URL || 'http://localhost:8765') + path;
   const headers = new Headers(init.headers || {});
-  if (env.ENGINE_API_KEY) headers.set('X-API-Key', env.ENGINE_API_KEY);
+  if (learnerToken) headers.set('X-Learner-Token', learnerToken);
+  else if (env.ENGINE_API_KEY) headers.set('X-API-Key', env.ENGINE_API_KEY);
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    return await (env.ENGINE && !env.ENGINE_URL ? env.ENGINE.fetch(url, { ...init, headers, signal: ctrl.signal }) : fetch(url, { ...init, headers, signal: ctrl.signal }));
+    const f = env.ENGINE && !env.ENGINE_URL ? env.ENGINE.fetch.bind(env.ENGINE) : fetch;
+    return await f(url, { ...init, headers, signal: ctrl.signal });
   } finally { clearTimeout(t); }
 }
 async function engineStatus(env) {
   if (!engineConfigured(env)) return { configured: false, online: false };
-  try { const r = await engineFetch(env, '/health'); return { configured: true, online: r.ok }; }
-  catch { return { configured: true, online: false }; }
+  try {
+    const r = await engineFetch(env, '/health', {}, { timeoutMs: 4000 });
+    if (!r.ok) return { configured: true, online: false };
+    const h = await r.json().catch(() => ({}));
+    let tts = false;
+    try { const t = await engineFetch(env, '/api/v1/tts/status', {}, { timeoutMs: 3000 }); tts = t.ok && !!(await t.json()).online; } catch {}
+    return { configured: true, online: true, version: h.version || null, tts };
+  } catch { return { configured: true, online: false }; }
+}
+// 아이별 학습 토큰: 처음 한 번 보호자 키로 발급받아 D1에 보관, 무효가 되면 다시 발급
+async function learnerToken(env, uid, renew = false) {
+  if (!ENGINE_PROFILE[uid]) return null;
+  if (!renew) {
+    const row = await env.DB.prepare('SELECT token FROM engine_tokens WHERE user_id = ?').bind(uid).first();
+    if (row) return row.token;
+  }
+  const r = await engineFetch(env, '/api/v1/auth/learner-tokens', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ profile_id: ENGINE_PROFILE[uid], label: '공부방 사이트 (wooahmj)' }),
+  });
+  if (!r.ok) throw new Error('learner token issue failed: ' + r.status);
+  const d = await r.json();
+  await env.DB.prepare(`INSERT INTO engine_tokens (user_id, profile_id, token, token_id) VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET token = excluded.token, token_id = excluded.token_id, created_at = unixepoch()`)
+    .bind(uid, ENGINE_PROFILE[uid], d.learner_token, d.token_id).run();
+  return d.learner_token;
+}
+// 아이 권한으로 엔진 호출 (토큰이 거절되면 한 번 새로 발급)
+async function engineAsChild(env, uid, path, init, opts = {}) {
+  let tok = await learnerToken(env, uid);
+  let r = await engineFetch(env, path, init, { ...opts, learnerToken: tok });
+  if (r.status === 401) { tok = await learnerToken(env, uid, true); r = await engineFetch(env, path, init, { ...opts, learnerToken: tok }); }
+  return r;
+}
+async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+// 음성: 같은 문장은 Cloudflare 캐시에 보관해 PC가 꺼져 있어도 다시 들을 수 있게
+async function ttsForChild(req, env, ctx, u) {
+  const b = await body(req);
+  const text = String(b.text || '').replace(/\s+/g, ' ').trim();
+  if (!text || text.length > 400) return json({ error: 'bad_request' }, 400);
+  const speed = Math.min(1.3, Math.max(0.6, Number(b.speed) || 0.85));
+  const key = new Request('https://tts-cache.wooahmj/' + (await sha256hex(JSON.stringify([text, speed]))));
+  const cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+  let r;
+  try {
+    r = await engineAsChild(env, u.id, '/api/v1/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, speed }) }, { timeoutMs: 25000 });
+  } catch { return json({ error: 'engine_off' }, 503); }
+  if (!r.ok) return json({ error: r.status === 503 ? 'tts_off' : 'engine_error', status: r.status }, 503);
+  const audio = await r.arrayBuffer();
+  const res = new Response(audio, { headers: { 'content-type': r.headers.get('content-type') || 'audio/mpeg', 'cache-control': 'public, max-age=2592000' } });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
 }
 
 
@@ -201,7 +257,7 @@ async function pointsApi(req, env, path, u) {
   return null;
 }
 
-async function api(req, env, path) {
+async function api(req, env, path, ctx) {
   const m = req.method;
 
   if (path === '/api/users' && m === 'GET') {
@@ -254,6 +310,13 @@ async function api(req, env, path) {
     return json({ ok: true });
   }
 
+  if (path === '/api/tts' && m === 'POST') {
+    const u = await sessionUser(req, env);
+    if (!u) return json({ error: 'unauthorized' }, 401);
+    if (u.role === 'parent') return json({ error: 'child_only' }, 403);
+    return ttsForChild(req, env, ctx, u);
+  }
+
   if (path === '/api/engine/status' && m === 'GET') {
     if (!(await sessionUser(req, env))) return json({ error: 'unauthorized' }, 401);
     return json(await engineStatus(env));
@@ -278,10 +341,10 @@ async function api(req, env, path) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
-      try { return await api(req, env, url.pathname); }
+      try { return await api(req, env, url.pathname, ctx); }
       catch (e) { console.error(e); return json({ error: 'server_error' }, 500); }
     }
     return env.ASSETS.fetch(req);

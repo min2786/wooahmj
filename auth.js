@@ -128,6 +128,7 @@
   window.WooahAuth = {
     call, user: () => user, isParent, name: () => user ? KIDS[user].name : null, cls: () => user ? KIDS[user].cls : null,
     login: showPick, isReady: () => ready, refreshPoints, points: () => points, fmt,
+    raw(path, opt = {}) { const h = Object.assign({ 'content-type': 'application/json' }, opt.headers || {}); const t = tok.get(); if (t) h.authorization = 'Bearer ' + t; return fetch(path, Object.assign({}, opt, { headers: h })); },
     setPoints(p) { points = Object.assign({}, points || {}, p); drawChip(); },
     expired() { tok.set(null); user = null; render(); showPick(); },
   };

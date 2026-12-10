@@ -47,6 +47,61 @@ async function checkPin(env, user, pin) {
   return lock ? { error: 'locked', wait: LOCK_SEC, status: 429 } : { error: 'wrong_pin', left: MAX_FAIL - fails, status: 401 };
 }
 
+
+// ── 공부하기 ──────────────────────────────────────────
+const BOOKS = { kor: 5, math: 5, hangul: 5, creative: 5 };   // 교재별 단원 수
+const kstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+const starsFor = (c, t) => { const r = c / t; return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0; };
+
+async function studyApi(req, env, path, u) {
+  if (path === '/api/study/state' && req.method === 'GET') {
+    const since = kstDay(Date.now() - 13 * 86400e3);
+    const [p, d] = await env.DB.batch([
+      env.DB.prepare('SELECT book, unit, stars, best_correct, plays, last_at FROM progress WHERE user_id = ?').bind(u.id),
+      env.DB.prepare('SELECT day, seconds FROM study_days WHERE user_id = ? AND day >= ? ORDER BY day').bind(u.id, since),
+    ]);
+    const today = kstDay();
+    const midnight = Math.floor((Date.parse(today + 'T00:00:00Z') - 9 * 3600e3) / 1000);
+    const done = await env.DB.prepare('SELECT COUNT(DISTINCT book || unit) AS n FROM attempts WHERE user_id = ? AND created_at >= ? AND correct * 2 >= total')
+      .bind(u.id, midnight).first();
+    return json({
+      units_done_today: done.n,
+      today,
+      progress: p.results,
+      days: d.results,
+      today_seconds: (d.results.find(x => x.day === today) || {}).seconds || 0,
+      total_stars: p.results.reduce((a, x) => a + x.stars, 0),
+    });
+  }
+  if (path === '/api/study/result' && req.method === 'POST') {
+    const b = await body(req);
+    const book = String(b.book || ''), unit = Number(b.unit), total = Number(b.total), correct = Number(b.correct);
+    const seconds = Math.max(0, Math.min(3600, Math.round(Number(b.seconds) || 0)));
+    if (!(book in BOOKS) || !Number.isInteger(unit) || unit < 1 || unit > BOOKS[book]
+      || !Number.isInteger(total) || total < 1 || total > 30 || !Number.isInteger(correct) || correct < 0 || correct > total)
+      return json({ error: 'bad_request' }, 400);
+    // 앞 단원을 마쳐야 열림
+    if (unit > 1) {
+      const prev = await env.DB.prepare('SELECT stars FROM progress WHERE user_id = ? AND book = ? AND unit = ?').bind(u.id, book, unit - 1).first();
+      if (!prev || prev.stars < 1) return json({ error: 'locked' }, 403);
+    }
+    const stars = starsFor(correct, total);
+    const wrong = JSON.stringify(Array.isArray(b.wrong) ? b.wrong.slice(0, 30).map(String) : []).slice(0, 4000);
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO attempts (user_id, book, unit, correct, total, seconds, wrong) VALUES (?,?,?,?,?,?,?)')
+        .bind(u.id, book, unit, correct, total, seconds, wrong),
+      env.DB.prepare(`INSERT INTO progress (user_id, book, unit, stars, best_correct, plays, last_at) VALUES (?,?,?,?,?,1,unixepoch())
+        ON CONFLICT(user_id, book, unit) DO UPDATE SET stars = max(stars, excluded.stars), best_correct = max(best_correct, excluded.best_correct),
+        plays = plays + 1, last_at = unixepoch()`).bind(u.id, book, unit, stars, correct),
+      env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?)
+        ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds),
+    ]);
+    const row = await env.DB.prepare('SELECT stars FROM progress WHERE user_id = ? AND book = ? AND unit = ?').bind(u.id, book, unit).first();
+    return json({ ok: true, stars, best_stars: row.stars, unlocked_next: row.stars >= 1 && unit < BOOKS[book] ? unit + 1 : null });
+  }
+  return null;
+}
+
 async function api(req, env, path) {
   const m = req.method;
 
@@ -98,6 +153,13 @@ async function api(req, env, path) {
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').bind(u.id, u.token),
     ]);
     return json({ ok: true });
+  }
+
+  if (path.startsWith('/api/study/')) {
+    const u = await sessionUser(req, env);
+    if (!u) return json({ error: 'unauthorized' }, 401);
+    const r = await studyApi(req, env, path, u);
+    if (r) return r;
   }
 
   return json({ error: 'not_found' }, 404);

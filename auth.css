@@ -1,0 +1,46 @@
+/* 로그인·비밀번호 설정 (홈·공부하기 공용) */
+.tools{display:flex;align-items:center;gap:14px}
+.loginbtn{display:flex;align-items:center;gap:7px;border:0;cursor:pointer;background:#fde7db;color:#56280f;font:16px Jua;padding:8px 16px 8px 12px;border-radius:24px;box-shadow:0 2px 6px #7c4a3315}
+.loginbtn:hover{background:#fbd9c8}
+.loginbtn svg{width:20px;height:20px;fill:none;stroke:#de7054;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.loginbtn .avatar{width:30px;height:30px;flex:0 0 30px;border-width:2px;background-size:78px 54px}
+.loginbtn .boy-avatar{background-position:-8px -9px}.loginbtn .girl-avatar{background-position:-36px -12px}
+.gearbtn{border:0;background:none;font-size:20px;cursor:pointer;color:#281c18}
+.usermenu{position:fixed;right:max(20px,calc((100vw - 1600px)/2 + 64px));top:56px;background:#fffdf9;border:1px solid #edc9b8;border-radius:18px;padding:8px;box-shadow:0 8px 22px #70463226;display:none;z-index:20;min-width:170px}
+.usermenu.open{display:block}
+.usermenu button{display:flex;width:100%;align-items:center;gap:9px;border:0;background:none;padding:10px 12px;border-radius:12px;font:15px 'Gowun Dodum';font-weight:bold;color:#47291d;cursor:pointer}
+.usermenu button:hover{background:#fde7db}
+.modalbg{position:fixed;inset:0;background:#3a221880;backdrop-filter:blur(3px);display:none;place-items:center;z-index:50}
+.modalbg.open{display:grid}
+.modal{width:min(440px,92vw);background:linear-gradient(160deg,#fffdf9,#fff3ea);border:1px solid #f3ad91;border-radius:25px;padding:26px 28px 24px;box-shadow:0 14px 40px #5a33222e;position:relative;text-align:center}
+.modal h2{font:26px Jua;color:#56280f;margin:2px 0 4px}.modal h2 em{font-style:normal;color:#e85e3f}
+.modal p.sub{margin:0 0 18px;font-size:14px;color:#8b4d37}
+.modal .close{position:absolute;right:16px;top:14px;border:0;background:#fde7db;width:32px;height:32px;border-radius:50%;font:18px Jua;color:#a75345;cursor:pointer}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.kid{border:2px solid #f0cdbb;background:#fffdf8;border-radius:22px;padding:16px 8px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 3px 8px #64483315;transition:.15s}
+.kid:hover,.kid.sel{border-color:#ff7657;transform:translateY(-2px);box-shadow:0 6px 14px #ff765730}
+.kid .avatar{width:96px;height:96px;flex:0 0 96px;border-width:4px;background-size:250px 172px}
+.kid .boy-avatar{background-position:-26px -30px}.kid .girl-avatar{background-position:-116px -38px}
+.kid b{font:22px Jua;color:#56280f}.kid small{font-size:12px;color:#8b4d37;background:#fff1e7;border-radius:10px;padding:2px 9px}
+.pinhead{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:6px}
+.pinhead .avatar{width:52px;height:52px;flex:0 0 52px;background-size:135px 93px}
+.pinhead .boy-avatar{background-position:-14px -16px}.pinhead .girl-avatar{background-position:-63px -20px}
+.dots{display:flex;justify-content:center;gap:14px;margin:14px 0 16px}
+.dots i{width:20px;height:20px;border-radius:50%;border:3px solid #dec4b7;background:#fff}
+.dots i.on{background:#ff7657;border-color:#ff7657}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:290px;margin:auto}
+.pad button{height:56px;border:1px solid #f0cdbb;background:#fffdf8;border-radius:18px;font:24px Jua;color:#56280f;cursor:pointer;box-shadow:0 2px 5px #64483312}
+.pad button:hover{background:#fde7db}
+.pad button.fn{font:14px Jua;color:#8b4d37;background:#fff4ec}
+.msg{min-height:20px;font-size:14px;color:#e85e3f;font-weight:bold;margin-top:12px}
+.modal.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.field{text-align:left;margin:0 0 12px}.field label{display:block;font:15px Jua;color:#56280f;margin-bottom:5px}
+.field input{width:100%;height:46px;border:1px solid #f0cdbb;border-radius:14px;background:#fffdf8;padding:0 14px;font:20px Jua;letter-spacing:8px;color:#56280f}
+.field input:focus{outline:2px solid #ff9b80;border-color:#ff9b80}
+.setuser{display:flex;align-items:center;gap:10px;background:#fff1e7;border-radius:16px;padding:8px 12px;margin-bottom:16px;text-align:left}
+.setuser .avatar{width:40px;height:40px;flex:0 0 40px;background-size:104px 72px}
+.setuser .boy-avatar{background-position:-11px -12px}.setuser .girl-avatar{background-position:-48px -15px}
+.setuser b{font:17px Jua;color:#56280f}.setuser small{display:block;font-size:12px;color:#8b4d37}
+.savebtn{width:100%;border:0;border-radius:22px;background:linear-gradient(90deg,#ab79d1,#8049b1);color:#fff;padding:13px;font:17px Jua;cursor:pointer;margin-top:4px;box-shadow:0 4px 9px #7440a735}
+.ok{color:#5b9e2c}

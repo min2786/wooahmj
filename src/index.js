@@ -283,6 +283,7 @@ const KOR_TOPICS = [
   ['[2국04-03]', '문장 부호', '❓'], ['[2국01-04]', '내 경험 발표하기', '🎤'], ['[2국02-01]', '소리 내어 읽기', '🗣️'],
   ['[2국05-02]', '이야기 듣고 생각 말하기', '📚'], ['[2국03-02]', '생각을 문장으로', '📝'],
 ];
+const KOR_OPEN = new Set(['[2국01-04]', '[2국02-01]', '[2국05-02]', '[2국03-02]']);   // 말로 답하는 주제
 const NURI_X2 = 2;   // 아인이 놀이 1개 = 1P
 const engineErr = e => json({ error: 'engine_off', detail: String(e?.message || e).slice(0, 120) }, 503);
 async function engineJson(env, uid, path, payload, timeoutMs = 20000) {
@@ -321,7 +322,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const korDone = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'kor' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 60").bind(u.id).all()).results
       .map(r => JSON.parse(r.meta).standard_key);
     return json({ kind: 'grade', ladder: MATH_LADDER_KO, levels, topics: MATH_TOPICS,
-      kor: KOR_TOPICS.map(([key, title, icon]) => ({ key, title, icon, done: korDone.filter(k => k === key).length })) });
+      kor: KOR_TOPICS.map(([key, title, icon]) => ({ key, title, icon, open: KOR_OPEN.has(key), done: korDone.filter(k => k === key).length })) });
   }
 
   // ── 인우 수학 ──

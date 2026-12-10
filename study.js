@@ -280,27 +280,38 @@
   function renderEngine() {
     const c = $('engCard'), b = $('engBody');
     if (!em || (!em.kind && !em.off)) { c.hidden = true; return; }
-    c.hidden = false;
+    c.hidden = false; c.classList.toggle('plain', em.kind === 'grade');
     if (em.off) { b.innerHTML = offHtml(); $('engRe').onclick = () => { b.innerHTML = '<p class="eload">확인하는 중…</p>'; loadEngine(); checkEngine(true); }; return; }
     if (em.kind === 'nuri') {
       b.innerHTML = `<div class="nurigo"><img src="/img/creative.png" alt=""><div><b>엄마·아빠랑 하는 오늘의 놀이</b><p>놀이를 하나 끝까지 하면 <em>⭐ ${Auth.fmt(em.nuri_x2)}P</em>를 받아요${em.today_done ? ` · 오늘 ${em.today_done}개 했어요` : ''}</p></div><button class="egbtn" id="nuriGo">🎈 놀이 받기</button></div>`;
       $('nuriGo').onclick = startNuri; return;
     }
-    const L = em.ladder, lv = em.levels || {};
-    const ladder = t => `<div class="ladder" aria-label="${esc(em.topics[t])} 단계">${L.map((n, i) => `<span class="${i < lv[t]?.index ? 'pass' : i === lv[t]?.index ? 'now' : ''}">${i === lv[t]?.index ? '📍' : i < lv[t]?.index ? '✓' : i + 1}<small>${esc(n)}</small></span>`).join('')}</div>`;
-    b.innerHTML = `<div class="engrid"><div class="epanel math"><h4>🧮 맞춤 수학 <small>10문제 · 내 단계에 맞춰 나와요</small></h4>
-      ${['addition', 'subtraction'].map(t => `<div class="lrow"><b>${esc(em.topics[t])}</b>${ladder(t)}</div>`).join('')}
-      ${['addition', 'subtraction'].some(t => !(lv[t]?.index >= 0)) ? '<p class="lnote">처음 풀면 내 단계가 정해져요 📍</p>' : ''}
-      <div class="ebtns">${Object.entries(em.topics).map(([k, v]) => `<button class="egbtn" data-t="${k}">${esc(v)} 풀기</button>`).join('')}</div></div>
-      <div class="epanel kor"><h4>📖 맞춤 국어 <small>주제를 고르면 5문제가 나와요</small></h4><div class="korgrid">${em.kor.map(k => `<button class="kchip" data-k="${esc(k.key)}"><i>${esc(k.icon)}</i><span>${esc(k.title)}</span>${k.done ? `<em>✓${k.done > 1 ? k.done : ''}</em>` : ''}</button>`).join('')}</div></div></div>`;
+    // 인우: 수학(위) · 국어(아래) 두 칸
+    const lv = em.levels || {}, N = em.ladder.length;
+    const TILE = { addition: ['+', 't-add', '덧셈'], subtraction: ['−', 't-sub', '뺄셈'], mixed: ['±', 't-mix', '섞어서'] };
+    const tile = t => {
+      const [sym, cls, name] = TILE[t], L = lv[t], idx = L?.index ?? -1;
+      const info = t === 'mixed' ? '<span class="lv mixlv">덧셈 + 뺄셈</span>' : idx >= 0
+        ? `<span class="lv">${idx + 1}단계 <small>${esc(em.ladder[idx])}</small></span><div class="steps6">${em.ladder.map((_, i) => `<i class="${i < idx ? 'on' : i === idx ? 'cur' : ''}"></i>`).join('')}</div>`
+        : `<span class="lv new">처음 시작해요</span><div class="steps6">${'<i></i>'.repeat(N)}</div>`;
+      return `<button class="mtile ${cls}" data-t="${t}"><span class="top"><span class="sym">${sym}</span><b>${name}</b></span><span class="mid">${info}</span><span class="go2">풀기 ›</span></button>`;
+    };
+    const GROUPS = [['듣기·말하기', '#ff8266', /^\[2국01/], ['읽기', '#5aa9e6', /^\[2국02/], ['쓰기·한글', '#7ab52b', /^\[2국0[34]/], ['이야기·표현', '#a975d4', /^\[2국0[56]/]];
+    const rec = (em.kor.find(k => !k.done && !k.open) || em.kor.reduce((a, k) => k.done < a.done ? k : a, em.kor[0])).key;
+    const kt = k => `<button class="kt${k.key === rec ? ' rec' : ''}" data-k="${esc(k.key)}"><i class="e">${esc(k.icon)}</i><span class="kn">${esc(k.title)}</span>${k.key === rec ? '<span class="r">오늘 추천</span>' : k.done ? `<span class="d">✓ ${k.done}번</span>` : k.open ? '<span class="speak">말해 보기</span>' : ''}</button>`;
+    b.innerHTML = `<p class="enginfo on">🖥️ 집 컴퓨터 켜짐 · 나에게 맞는 문제가 나와요</p>
+      <section class="subjc"><div class="shead"><img src="/img/math.png" alt=""><div><h4><em class="m">수학</em> 계산 연습</h4><p>10문제씩 · 잘하면 다음 단계로 올라가요</p></div></div>
+      <div class="mtiles">${Object.keys(TILE).map(tile).join('')}</div></section>
+      <section class="subjc"><div class="shead"><img src="/img/kor.png" alt=""><div><h4><em class="k">국어</em> 주제 고르기</h4><p>주제 하나에 5문제 · <span class="speak">말해 보기</span>는 소리 내어 답해요</p></div></div>
+      <div class="kcols">${GROUPS.map(([g, c, re]) => `<div class="kgroup"><h5><span style="background:${c}"></span>${g}</h5>${em.kor.filter(k => re.test(k.key)).map(kt).join('')}</div>`).join('')}</div></section>`;
     b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => startMath(x.dataset.t, x));
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => startKor(x.dataset.k, x));
   }
   async function engStart(path, body, btn) {
     if (emBusy) return null; emBusy = true;
-    const old = btn.innerHTML; btn.classList.add('wait'); btn.innerHTML = '문제 만드는 중…';
+    const lab = btn.querySelector?.('.go2, .kn') || btn, old = lab.innerHTML; btn.classList.add('wait'); lab.innerHTML = '문제 만드는 중…';
     const r = await Auth.call(path, { method: 'POST', body });
-    emBusy = false; btn.classList.remove('wait'); btn.innerHTML = old;
+    emBusy = false; btn.classList.remove('wait'); lab.innerHTML = old;
     if (r.status === 401) { Auth.expired(); return null; }
     if (r.status === 503) { window.WooahEngineDown(); em = { off: true }; renderEngine(); return null; }
     if (r.error) { alert(r.message || '문제를 만들지 못했어요. 잠시 뒤에 다시 해 봐요'); return null; }

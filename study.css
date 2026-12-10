@@ -177,3 +177,5 @@
 .finish .btns:has(>button[hidden]){grid-template-columns:1fr}
 .choices .choice.said{font-size:26px!important;min-height:72px;max-width:560px;justify-self:center;width:100%}
 .lnote{margin:-2px 0 8px;font-size:13px;color:#8b6aa8}
+.qpic.emoji{white-space:pre-line;line-height:1.15;max-width:100%;overflow:hidden}
+.qpic{max-width:100%}

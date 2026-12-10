@@ -137,6 +137,7 @@
     $('qPrompt').textContent = it.prompt;
     const pic = $('qPic'); pic.textContent = it.pic; pic.hidden = !it.pic;
     pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '');
+    pic.style.fontSize = ''; fitPic(pic);
     $('qChoices').className = 'choices' + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
     $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span><span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span></button>`).join('');
@@ -151,6 +152,14 @@
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
   const speakChoice = c => JAMO[c] || (/^[ㅏ-ㅣ]$/.test(c) ? c.normalize('NFKC') : String(c).replace(/→/g, ', 그다음 ').replace(/\?/g, ''));
+  // 그림이 칸 밖으로 나가면 글자 크기를 줄여서 맞춤
+  function fitPic(pic) {
+    if (pic.hidden) return;
+    requestAnimationFrame(() => {
+      let fs = parseFloat(getComputedStyle(pic).fontSize), n = 0;
+      while ((pic.scrollWidth > pic.clientWidth + 1 || pic.scrollHeight > pic.clientHeight + 1) && fs > 18 && n++ < 30) { fs -= 4; pic.style.fontSize = fs + 'px'; }
+    });
+  }
   function dots() {
     $('qCount').textContent = `${q.idx + 1} / ${q.qs.length}`;
     $('qDots').innerHTML = q.results.map((r, i) => `<i class="${r === true ? 'ok' : r === false ? 'no' : i === q.idx ? 'cur' : ''}"></i>`).join('');

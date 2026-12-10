@@ -7,7 +7,8 @@
   const choices = (answer, pool, filler = []) => { const d = [...new Set(pool.filter(x => x !== answer))]; for (const f of shuffle(filler)) if (d.length < 3 && f !== answer && !d.includes(f)) d.push(f); return shuffle([answer, ...shuffle(d).slice(0, 3)]); };
   const take = (items, n, make) => { const out = []; let bag = []; while (out.length < n) { if (!bag.length) bag = shuffle(items); out.push(make(bag.pop())); } return out; };
   const numPool = (ans, lo, hi) => { const s = new Set(); for (const d of [1, -1, 2, -2, 3, -3]) { const v = ans + d; if (v >= lo && v <= hi) s.add(v); } return [...s]; };
-  const rep = (e, n) => Array(n).fill(e).join('');
+  // 6개부터는 5개씩 줄을 나눠서 세기 쉽게 (5개 묶음)
+  const rep = (e, n) => Array.from({ length: Math.ceil(n / 5) }, (_, r) => Array(Math.min(5, n - r * 5)).fill(e).join('')).join('\n');
 
   // ── 국어 ──
   const VOWELS = ['ㅏ', 'ㅑ', 'ㅓ', 'ㅕ', 'ㅗ', 'ㅛ', 'ㅜ', 'ㅠ', 'ㅡ', 'ㅣ'];

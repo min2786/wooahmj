@@ -126,7 +126,7 @@ async function engineFetch(env, path, init = {}, { timeoutMs = 8000, learnerToke
   } finally { clearTimeout(t); }
 }
 async function engineStatus(env) {
-  if (!engineConfigured(env)) return { configured: false, online: false };
+  if (!engineConfigured(env)) return { configured: false, online: false, binding: !!(env.ENGINE || env.ENGINE_URL), key: !!env.ENGINE_API_KEY };
   try {
     const r = await engineFetch(env, '/health', {}, { timeoutMs: 4000 });
     if (!r.ok) return { configured: true, online: false };

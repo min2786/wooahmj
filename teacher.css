@@ -32,3 +32,31 @@
 @media(max-width:760px){.thero{padding:18px}.thero h1{font-size:30px}.thero p{max-width:none}.thero img{display:none}.ttab{flex:1 1 auto;justify-content:center;padding:10px 14px;font-size:17px}.ttab.rep{flex-basis:100%;justify-content:space-between}
   .stats{grid-template-columns:1fr 1fr}.g2,.wg{grid-template-columns:1fr}.korrow{grid-template-columns:1fr 60px 80px}}
 .nnote .savebtn{flex:0 0 auto;width:auto;margin:0;padding:10px 20px}.nnote textarea{min-width:0}
+/* 출제위원 */
+.wcard .num.on{color:#e85e3f}.wcard .num small{font:15px Jua;color:#8b4d37;margin-left:4px}
+.tbadge{font:13px Jua;color:#fff;background:#ff7657;border-radius:10px;padding:1px 8px}
+.ktag{display:inline-block;font:13px Jua;border-radius:10px;padding:2px 8px;margin-right:6px;vertical-align:1px}
+.addreq{display:flex;gap:8px;margin:4px 0 10px;flex-wrap:wrap}.addreq input,.addreq select{height:42px;border:1px solid #f0cdbb;border-radius:12px;padding:0 12px;font:15px 'Gowun Dodum';background:#fff;color:#56280f}
+.addreq input{flex:1;min-width:200px}.addreq .savebtn{width:auto;margin:0;padding:0 20px;height:42px}
+.sheetbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff8f2;border-radius:14px;padding:10px 14px;margin-bottom:6px;font-size:14px;color:#6b4a3b;flex-wrap:wrap}
+.sheetbar .savebtn{width:auto;margin:0;padding:10px 16px}.sheetbar .savebtn:disabled{opacity:.5}
+.req{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;border-top:1px dashed #f0cdbb;padding:12px 0}
+.req .pick{width:20px;height:20px;accent-color:#ff7657}
+.req b{font:18px Jua;color:#56280f}.req p{margin:3px 0 0;font-size:14px;color:#8b4d37}.req p em{font-style:normal;color:#e08a00;font-weight:bold}
+.req .bt{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.req .bt button,.req .bt .up{border:1px solid #f0cdbb;background:#fffdf8;border-radius:14px;padding:9px 14px;font:15px Jua;color:#56280f;cursor:pointer;white-space:nowrap}
+.req .bt .up{border:0;background:#ff7657;color:#fff}
+.pgrid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.pcard{border:1px solid #f3dcc9;border-radius:16px;background:#fffaf6;padding:10px;display:flex;flex-direction:column;gap:6px}
+.pimg{aspect-ratio:1;border-radius:12px;background:repeating-conic-gradient(#f7efe8 0 25%,#fff 0 50%) 0 0/20px 20px;display:grid;place-items:center;overflow:hidden}
+.pimg img{max-width:100%;max-height:100%;object-fit:contain}
+.plabel{height:36px;border:1px solid #f0cdbb;border-radius:10px;padding:0 10px;font:15px Jua;color:#56280f}
+.pbt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pbt button{border:0;border-radius:12px;padding:9px;font:15px Jua;cursor:pointer}.pbt .ok{background:#7ab52b;color:#fff}.pbt .no{background:#fde7db;color:#c0583e}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.lib div{aspect-ratio:1;border-radius:14px;background:#fffaf6;border:1px solid #f3dcc9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;gap:4px}
+.lib img{max-width:100%;max-height:78%;object-fit:contain}.lib small{font:12px Jua;color:#8b4d37;text-align:center}
+.modal.sheetm{width:min(560px,94vw)}.sheetm textarea{width:100%;border:1px solid #f0cdbb;border-radius:12px;padding:10px;font:13px/1.5 'Gowun Dodum';margin:10px 0;resize:vertical;background:#fff}
+.sgrid{display:grid;gap:6px}.sgrid span{background:#fff4ef;border-radius:10px;padding:8px;font:15px Jua;color:#56280f;text-align:center}.sgrid b{color:#e85e3f;margin-right:6px}
+.sheetm .enbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sheetm .enbtns>*{border-radius:20px;padding:12px;font:16px Jua;cursor:pointer;text-align:center}
+.sheetm .b1{border:1px solid #f0cdbb;background:#fffdf8;color:#56280f}.sheetm .b2{border:0;background:linear-gradient(90deg,#ff8a6b,#e85e3f);color:#fff}
+@media(max-width:760px){.req{grid-template-columns:24px 1fr}.req .bt{grid-column:1/-1;justify-content:stretch}.req .bt>*{flex:1;text-align:center}}

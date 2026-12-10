@@ -213,3 +213,5 @@
 @media(max-width:760px){.subjc{padding:16px 14px}.shead h4{font-size:25px}.shead img{width:60px;height:52px}.mtiles,.kcols{grid-template-columns:1fr}
   .mtile .go2{flex:1 0 100%;padding:13px}   /* 좁은 화면: 풀기 버튼 가득 */
   .enginfo{display:block;text-align:center}}
+.qpic .qimg{display:block;max-width:100%;max-height:260px;margin:0 auto 12px;border-radius:16px;object-fit:contain}
+.qpic .qtxt{display:block}

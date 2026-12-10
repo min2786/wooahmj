@@ -140,7 +140,8 @@
     const it = q.qs[q.idx];
     $('qNum').textContent = `문제 ${q.idx + 1}`;
     $('qPrompt').textContent = it.prompt;
-    const pic = $('qPic'); pic.textContent = it.pic; pic.hidden = !it.pic;
+    const pic = $('qPic'); pic.hidden = !it.pic && !it.img;
+    if (it.img) pic.innerHTML = `<img class="qimg" src="${esc(it.img)}" alt="">${it.pic ? `<span class="qtxt">${esc(it.pic)}</span>` : ''}`; else pic.textContent = it.pic;
     pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '');
     pic.style.fontSize = ''; fitPic(pic);
     $('qChoices').className = 'choices' + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
@@ -200,6 +201,7 @@
       $('qChoices').querySelectorAll('.choice').forEach(b => b.disabled = true);
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback';
       $('qFeedText').textContent = q.missed[q.idx] ? '👏 맞았어요! 다시 도전해서 해냈어요' : '🎉 정답이에요! 정말 잘했어요';
+      if (it.follow) $('qHelp').innerHTML = `🗣️ <b>말해 볼까요?</b><br>${esc(it.follow)}`;
       $('qNext').textContent = q.idx === q.qs.length - 1 ? '결과 보기　›' : '다음 문제　›';
       say(q.missed[q.idx] ? '맞았어요!' : '정답이에요!');
       saveSession(); dots(); score(); $('qNext').focus();
@@ -293,7 +295,7 @@
       const [sym, cls, name] = TILE[t], L = lv[t], idx = L?.index ?? -1;
       const info = t === 'mixed' ? '<span class="lv mixlv">덧셈 + 뺄셈</span>' : idx >= 0
         ? `<span class="lv">${idx + 1}단계 <small>${esc(em.ladder[idx])}</small></span><div class="steps6">${em.ladder.map((_, i) => `<i class="${i < idx ? 'on' : i === idx ? 'cur' : ''}"></i>`).join('')}</div>`
-        : `<span class="lv new">처음 시작해요</span><div class="steps6">${'<i></i>'.repeat(N)}</div>`;
+        : `<span class="lv new">${L?.start >= 0 ? `${L.start + 1}단계 · ${esc(em.ladder[L.start])}부터 시작해요` : '처음 시작해요'}</span><div class="steps6">${'<i></i>'.repeat(N)}</div>`;
       return `<button class="mtile ${cls}" data-t="${t}"><span class="top"><span class="sym">${sym}</span><b>${name}</b></span><span class="mid">${info}</span><span class="go2">풀기 ›</span></button>`;
     };
     const GROUPS = [['듣기·말하기', '#ff8266', /^\[2국01/], ['읽기', '#5aa9e6', /^\[2국02/], ['쓰기·한글', '#7ab52b', /^\[2국0[34]/], ['이야기·표현', '#a975d4', /^\[2국0[56]/]];
@@ -335,7 +337,7 @@
   async function startKor(key, btn) {
     const r = await engStart('/api/engine/kor/start', { key }, btn); if (!r) return;
     engQuiz('kor', r.set, `맞춤 국어 · ${r.title}`, r.items.map(x => ({
-      prompt: x.prompt, pic: x.passage, picKind: 'story', choices: x.choices, open: x.open, tips: x.tips,
+      prompt: x.prompt, pic: x.passage, picKind: 'story', img: x.image, follow: x.follow_up, choices: x.choices, open: x.open, tips: x.tips,
       say: [x.passage, x.prompt].filter(Boolean).join(' '), hint: x.open ? '생각한 것을 소리 내어 말해 봐요' : '글을 다시 천천히 읽어 볼까요? 🔊를 눌러 들어 봐도 좋아요' })));
   }
   function showExample(r, then) {

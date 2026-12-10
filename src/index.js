@@ -217,7 +217,62 @@ async function grantPoints(env, uid, ref, reason, fixedX2 = null) {
 // 단원 완료: 같은 단원은 하루 한 번
 const grantStudy = (env, uid, book, unit, reason) => grantPoints(env, uid, `study:${uid}:${book}:${unit}:${kstDay()}`, reason);
 
-async function pointsApi(req, env, path, u) {
+
+// ── 그림 창고 (집 PC 엔진, 보호자 키로만 접근) ─────────────────────────
+async function libraryNeeds(env, needs) {
+  const list = needs.map((n, i) => n && { i, n }).filter(Boolean);
+  if (!list.length || !engineConfigured(env)) return needs.map(() => null);
+  try {
+    const payload = [];
+    for (const { n } of list) {
+      const key = n.passage ? 'scene:' + (await sha256hex(n.passage)).slice(0, 16) : undefined;
+      const { passage, ...rest } = n;
+      payload.push({ ...rest, ...(key ? { key } : {}) });
+    }
+    const r = await engineFetch(env, '/api/v1/library/needs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ needs: payload }) }, { timeoutMs: 6000 });
+    if (!r.ok) return needs.map(() => null);
+    const d = await r.json(), out = needs.map(() => null);
+    list.forEach(({ i }, k) => { const x = d.results?.[k]; if (x?.status === 'available') out[i] = '/api/img/' + x.asset.asset_id; });
+    return out;
+  } catch { return needs.map(() => null); }
+}
+// 그림 파일: 아이는 승인된 그림만, 한 번 받은 그림은 Cloudflare에 30일 보관 (PC가 꺼져도 보임)
+async function imageFile(req, env, ctx, u, id) {
+  if (!/^LIB_[0-9a-f]{12}$/.test(id)) return json({ error: 'not_found' }, 404);
+  const key = new Request('https://img-cache.wooahmj/' + id), cache = caches.default;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+  let r;
+  try { r = await engineFetch(env, `/api/v1/library/assets/${id}/file`, {}, { timeoutMs: 10000 }); } catch { return json({ error: 'engine_off' }, 503); }
+  if (!r.ok) return json({ error: 'not_found' }, 404);
+  const status = r.headers.get('x-asset-status');
+  if (status !== 'approved' && u.role !== 'parent') return json({ error: 'not_found' }, 404);   // 승인 전 그림은 보호자 화면에서 헤더를 붙여 받음
+  const res = new Response(await r.arrayBuffer(), { headers: { 'content-type': 'image/png', 'cache-control': status === 'approved' ? 'public, max-age=2592000' : 'private, no-store' } });
+  if (status === 'approved') ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+async function libraryApi(req, env, path, ctx) {
+  const m = req.method, sub = path.slice('/api/parent/library'.length);
+  if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+  const allow = [
+    ['GET', /^\/requests$/], ['POST', /^\/requests\/REQ_[0-9a-f]{10}\/dismiss$/], ['POST', /^\/requests\/sheet-prompt$/],
+    ['POST', /^\/need$/], ['GET', /^\/search$/], ['POST', /^\/assets$/], ['POST', /^\/assets\/sheet$/], ['POST', /^\/assets\/LIB_[0-9a-f]{12}\/review$/], ['GET', /^\/checklist$/],
+  ];
+  if (!allow.some(([mm, re]) => mm === m && re.test(sub))) return json({ error: 'not_found' }, 404);
+  const qs = new URL(req.url).search;
+  let r;
+  try {
+    r = await engineFetch(env, '/api/v1/library' + sub + (m === 'GET' ? qs : ''), m === 'GET' ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: await req.text() }, { timeoutMs: 30000 });
+  } catch { return json({ error: 'engine_off' }, 503); }
+  const text = await r.text();
+  if (sub.endsWith('/review') && r.ok) {   // 바뀐 그림은 캐시에서 지움
+    const id = sub.split('/')[2]; ctx.waitUntil(caches.default.delete(new Request('https://img-cache.wooahmj/' + id)));
+  }
+  return new Response(text, { status: r.status >= 500 ? 503 : r.status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+}
+
+async function pointsApi(req, env, path, u, ctx) {
   const m = req.method;
   if (path === '/api/points/me' && m === 'GET') {
     if (u.role === 'parent') return json({ error: 'child_only' }, 403);
@@ -226,6 +281,7 @@ async function pointsApi(req, env, path, u) {
   }
   if (!path.startsWith('/api/parent/')) return null;
   if (u.role !== 'parent') return json({ error: 'parent_only' }, 403);
+  if (path.startsWith('/api/parent/library/')) return libraryApi(req, env, path, ctx);
 
   if (path === '/api/parent/overview' && m === 'GET') {
     const kids = (await env.DB.prepare("SELECT id, name, nickname FROM users WHERE role = 'child' ORDER BY rowid").all()).results;
@@ -358,7 +414,8 @@ async function engineStudyApi(req, env, path, u, ctx) {
       const { d } = await engineJson(env, u.id, '/api/v1/questions/progress/' + pid, undefined, 8000);
       for (const t of ['addition', 'subtraction']) {
         const lv = d.topics?.[t]?.current_level;
-        levels[t] = { level: lv, index: MATH_LADDER.indexOf(lv), label_ko: d.topics?.[t]?.label_ko || null };
+        const st = d.topics?.[t]?.next_start_level;
+        levels[t] = { level: lv, index: MATH_LADDER.indexOf(lv), label_ko: d.topics?.[t]?.label_ko || null, start: lv ? null : MATH_LADDER.indexOf(st) };
       }
     } catch (e) { return engineErr(e); }
     const korDone = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'kor' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 60").bind(u.id).all()).results
@@ -390,9 +447,9 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (!set || set.finished_at) return json({ error: 'no_set' }, 404);
     const it = set.items.find(x => x.qid === b.id), ans = String(b.answer ?? '');
     if (!it) return json({ error: 'bad_request' }, 400);
-    if (set.results[it.qid]) {   // 두 번째부터는 엔진 기록 없이 확인만 (엔진은 첫 답만 셈)
-      const ok = ans === it.answer;
-      return json({ is_correct: ok, first: false });
+    if (set.results[it.qid] !== undefined) {   // 두 번째부터: 엔진에 '다시 풀기'로 기록만 (단계에는 안 셈)
+      ctx?.waitUntil(engineJson(env, u.id, `/api/v1/questions/${encodeURIComponent(it.qid)}/answer`, { profile_id: pid, answer: ans, hint_used: true }).catch(() => {}));
+      return json({ is_correct: ans === it.answer, first: false });
     }
     let res;
     try { res = await engineJson(env, u.id, `/api/v1/questions/${encodeURIComponent(it.qid)}/answer`, { profile_id: pid, answer: ans, hint_used: !!b.hint_used }); }
@@ -415,12 +472,17 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (!res.ok) return json({ error: 'engine_refused', message: res.d?.detail?.message || null }, 422);
     const items = (res.d.items || []).map(x => x.content).filter(c => c && c.prompt);
     if (!items.length) return json({ error: 'empty' }, 422);
+    // 그림 창고: 지문마다 장면 그림을 찾고, 없으면 출제위원 요청함에 올림 (실패해도 문제는 그대로 냄)
+    const imgs = await libraryNeeds(env, items.map(c => c.passage ? {
+      label: `${c.title}: ${c.passage.slice(0, 24)}…`, kind: 'scene',
+      passage: c.passage, brief: [c.illustration_brief, '지문: ' + c.passage].filter(Boolean).join(' / ').slice(0, 600),
+      avoid: c.expected_answer ? String(c.expected_answer).slice(0, 200) : null, context: `국어 · ${t[1]}` } : null));
     const id = 'k_' + randomHex(10);
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'kor',
       JSON.stringify({ standard_key: t[0], title: t[1] }),
       JSON.stringify(items.map(c => ({ answer: c.expected_answer ?? null, open: !(c.choices || []).length, prompt: c.prompt })))).run();
-    return json({ set: id, key: t[0], title: t[1], items: items.map(c => ({
-      title: c.title, passage: c.passage || '', prompt: c.prompt, choices: (c.choices || []).map(String),
+    return json({ set: id, key: t[0], title: t[1], items: items.map((c, i) => ({
+      title: c.title, passage: c.passage || '', prompt: c.prompt, follow_up: c.follow_up || null, choices: (c.choices || []).map(String), image: imgs[i] || null,
       open: !(c.choices || []).length, tips: (c.choices || []).length ? [] : (c.rubric || []).slice(0, 3), explanation: c.explanation || null })) });
   }
   if (path === '/api/engine/kor/answer' && m === 'POST') {
@@ -469,7 +531,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const id = 'n_' + randomHex(10);
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'nuri', '{}',
       JSON.stringify(acts.map(a => ({ title: a.title, domain_ko: a.domain_ko || null, indicators: a.observation_indicators || [] })))).run();
-    return json({ set: id, nuri_x2: NURI_X2, activities: acts.map(a => ({ title: a.title, domain_ko: a.domain_ko || '', materials: a.materials || [], steps: a.steps })) });
+    return json({ set: id, nuri_x2: NURI_X2, activities: acts.map(a => ({ title: a.title, domain_ko: a.domain_ko || '', materials: a.materials || [], steps: a.child_steps || a.steps })) });
   }
   if (path === '/api/engine/nuri/done' && m === 'POST') {
     const b = await body(req), set = await loadSet(env, u, b.set, 'nuri'), i = Number(b.idx);
@@ -545,6 +607,11 @@ async function api(req, env, path, ctx) {
     return ttsForChild(req, env, ctx, u);
   }
 
+  if (path.startsWith('/api/img/') && m === 'GET') {   // <img>는 로그인 헤더를 못 보내므로: 승인된 그림은 누구나, 승인 전 그림은 보호자만
+    const u = (await sessionUser(req, env)) || { role: 'guest' };
+    return imageFile(req, env, ctx, u, path.slice('/api/img/'.length));
+  }
+
   if (path === '/api/engine/status' && m === 'GET') {
     if (!(await sessionUser(req, env))) return json({ error: 'unauthorized' }, 401);
     return json(await engineStatus(env));
@@ -561,7 +628,7 @@ async function api(req, env, path, ctx) {
   if (path.startsWith('/api/points/') || path.startsWith('/api/parent/')) {
     const u = await sessionUser(req, env);
     if (!u) return json({ error: 'unauthorized' }, 401);
-    const r = await pointsApi(req, env, path, u);
+    const r = await pointsApi(req, env, path, u, ctx);
     if (r) return r;
   }
 

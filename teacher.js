@@ -138,19 +138,108 @@
     });
   }
 
-  // ── 출제위원 (그림 창고·요청함·학습지는 엔진 작업 뒤 연결) ──
-  function renderAuthor() {
-    $('author').innerHTML = `<div class="wg"><div class="wcard"><span class="ic">🖼️</span><h4>그림 요청함</h4><span class="num">준비 중</span><p>문제에 필요한데 창고에 없는 그림이 여기에 쌓여요. 프롬프트를 복사해 ChatGPT로 만들고 올리면 돼요.</p></div>
-      <div class="wcard"><span class="ic">🗃️</span><h4>그림 창고</h4><span class="num">준비 중</span><p>한 번 올린 그림은 낱말로 찾아서 계속 다시 써요. 승인한 그림만 문제에 들어가요.</p></div>
-      <div class="wcard"><span class="ic">🖨️</span><h4>학습지 만들기</h4><span class="num">준비 중</span><p>엔진 문항으로 A4 학습지를 만들고 인쇄하거나 PDF로 저장해요.</p></div></div>
-      <p class="tnone">출제위원 기능은 엔진의 그림 창고 작업과 함께 이어서 만들어요.</p>`;
+  // ── 출제위원: 그림 요청함 · 승인 · 그림 창고 ──
+  const KIND = { object: ['보기 그림', '#eef7e4', '#3f6e1d'], face: ['표정', '#fff4d6', '#8a5a00'], character: ['캐릭터', '#e3f0ff', '#2f5fa8'], scene: ['장면 삽화', '#efe6fa', '#6a4fa0'] };
+  const kindTag = k => `<span class="ktag" style="background:${KIND[k]?.[1]};color:${KIND[k]?.[2]}">${KIND[k]?.[0] || k}</span>`;
+  let lib = { reqs: [], pending: [], items: [], counts: {}, checklist: [], q: '' }, picked = new Set();
+  const L = (path, opt) => Auth.call('/api/parent/library' + path, opt);
+  async function renderAuthor() {
+    $('author').innerHTML = '<p class="tload">그림 창고를 불러오는 중…</p>';
+    const [rq, pd, it, ck] = await Promise.all([L('/requests'), L('/search?status=pending&limit=100'), L('/search?limit=80&q=' + encodeURIComponent(lib.q)), L('/checklist')]);
+    if ([rq, pd, it].some(r => r.status === 401)) return Auth.expired();
+    if (rq.status === 503 || rq.error === 'engine_off') { $('author').innerHTML = '<section class="card"><p class="tnone">🖥️ 집 컴퓨터가 꺼져 있어서 그림 창고를 열 수 없어요. 컴퓨터를 켠 뒤 다시 열어 주세요.</p></section>'; return; }
+    lib = { ...lib, reqs: rq.items || [], open: rq.open_count || 0, pending: pd.items || [], items: it.items || [], counts: it.counts || {}, checklist: ck.items || [] };
+    setBadge(); drawAuthor();
   }
+  function setBadge() {
+    const t = document.querySelector('.ttab[data-tab=author]');
+    t.innerHTML = `✏️ 출제위원${lib.open ? ` <small class="tbadge">그림 요청 ${lib.open}</small>` : ''}`;
+  }
+  function drawAuthor() {
+    const C = lib.counts, objReq = lib.reqs.filter(r => r.kind === 'object' || r.kind === 'face');
+    $('author').innerHTML = `<div class="wg">
+      <div class="wcard"><span class="ic">🖼️</span><h4>그림 요청함</h4><span class="num on">${lib.open}<small>건 기다리는 중</small></span><p>문제에 필요한데 창고에 없는 그림이에요. 프롬프트를 복사해 ChatGPT로 만들고 올려 주세요.</p></div>
+      <div class="wcard"><span class="ic">🗃️</span><h4>그림 창고</h4><span class="num on">${C.approved || 0}<small>장 · 승인 대기 ${C.pending || 0}</small></span><p>한 번 올린 그림은 낱말로 찾아서 계속 다시 써요. 승인한 그림만 문제에 들어가요.</p></div>
+      <div class="wcard"><span class="ic">🖨️</span><h4>학습지 만들기</h4><span class="num">준비 중</span><p>엔진 문항으로 A4 학습지를 만들고 인쇄하거나 PDF로 저장해요.</p></div></div>
+    <section class="card"><h3>🖼️ 그림 요청함 <small class="logsub">많이 기다리는 순서</small></h3>
+      <div class="addreq"><input id="aqLabel" maxlength="40" placeholder="필요한 그림 이름 (예: 손수건, 곰돌이 웃는 얼굴)"><select id="aqKind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><button class="savebtn" id="aqAdd">요청 추가</button></div>
+      ${objReq.length > 1 ? `<div class="sheetbar"><span>보기 그림·표정은 여러 개를 골라 <b>한 장에 같이</b> 만들 수 있어요 (최대 9개)</span><button class="savebtn" id="sheetGo" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}개 한 장으로 만들기</button></div>` : ''}
+      ${lib.reqs.length ? lib.reqs.map(r => `<div class="req" data-id="${r.request_id}">
+        ${(r.kind === 'object' || r.kind === 'face') && objReq.length > 1 ? `<input type="checkbox" class="pick" ${picked.has(r.request_id) ? 'checked' : ''} aria-label="한 장에 같이 만들기">` : '<span></span>'}
+        <div><b>${esc(r.label)}</b><p>${kindTag(r.kind)} 문제 ${r.need_count}개가 기다려요${r.contexts?.length ? ' · ' + esc(r.contexts.slice(-2).join(', ')) : ''}${r.avoid ? ` · 정답(${esc(r.avoid)})이 드러나지 않게` : ''}${r.waiting_review ? ' · <em>올린 그림 승인 대기</em>' : ''}</p></div>
+        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><label class="up">⬆️ 그림 올리기<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')
+        : '<p class="tnone">기다리는 요청이 없어요. 문제를 풀다가 그림이 필요하면 여기에 자동으로 쌓여요.</p>'}
+    </section>
+    <section class="card" style="margin-top:14px"><h3>✅ 승인 기다리는 그림 <small class="logsub">${lib.checklist.map(esc).join(' · ')}</small></h3>
+      ${lib.pending.length ? `<div class="pgrid2">${lib.pending.map(a => `<div class="pcard" data-id="${a.asset_id}"><div class="pimg"><img data-src="/api/img/${a.asset_id}" alt=""></div>${kindTag(a.kind)}<input class="plabel" value="${esc(a.label)}" maxlength="40" aria-label="그림 이름"><div class="pbt"><button class="ok" data-act="approve">✓ 승인</button><button class="no" data-act="reject">✕ 다시</button></div></div>`).join('')}</div>`
+        : '<p class="tnone">승인을 기다리는 그림이 없어요.</p>'}
+    </section>
+    <section class="card" style="margin-top:14px"><h3>🗃️ 그림 창고 <small class="logsub">승인된 그림 ${C.approved || 0}장</small></h3>
+      <div class="addreq"><input id="libQ" value="${esc(lib.q)}" placeholder="낱말로 찾기 (예: 곰, 우산)"><button class="savebtn" id="libGo">찾기</button></div>
+      ${lib.items.length ? `<div class="lib">${lib.items.map(a => `<div title="${esc(a.label)} · ${KIND[a.kind]?.[0] || ''} · ${a.use_count}번 사용"><img src="/api/img/${a.asset_id}" alt="${esc(a.label)}" loading="lazy"><small>${esc(a.label)}</small></div>`).join('')}</div>` : '<p class="tnone">아직 승인된 그림이 없어요.</p>'}
+    </section>`;
+    // 승인 대기 그림은 보호자 로그인으로 받아서 보여 줌
+    $('author').querySelectorAll('img[data-src]').forEach(async im => {
+      try { const r = await Auth.raw(im.dataset.src); if (r.ok) im.src = URL.createObjectURL(await r.blob()); } catch (e) {}
+    });
+    $('aqAdd').onclick = async () => {
+      const label = $('aqLabel').value.trim(); if (!label) return $('aqLabel').focus();
+      const r = await L('/need', { method: 'POST', body: { label, kind: $('aqKind').value, context: '보호자가 추가' } });
+      toast(r.status === 'available' ? '이미 창고에 있는 그림이에요' : r.error ? '추가하지 못했어요' : '요청함에 넣었어요'); renderAuthor();
+    };
+    $('libGo').onclick = () => { lib.q = $('libQ').value.trim(); renderAuthor(); };
+    $('libQ').onkeydown = e => { if (e.key === 'Enter') $('libGo').click(); };
+    $('author').querySelectorAll('.req').forEach(row => {
+      const r = lib.reqs.find(x => x.request_id === row.dataset.id);
+      row.querySelector('.pick')?.addEventListener('change', e => { e.target.checked ? picked.size < 9 ? picked.add(r.request_id) : (e.target.checked = false, toast('한 장에는 9개까지예요')) : picked.delete(r.request_id); const b = $('sheetGo'); if (b) { b.disabled = !picked.size; b.textContent = `선택한 ${picked.size}개 한 장으로 만들기`; } });
+      row.querySelector('[data-act=copy]').onclick = () => copy(r.prompt);
+      row.querySelector('[data-act=dismiss]').onclick = async () => { if (!confirm(`"${r.label}" 요청을 지울까요? 이 그림은 만들지 않아요.`)) return; await L(`/requests/${r.request_id}/dismiss`, { method: 'POST' }); renderAuthor(); };
+      row.querySelector('[data-act=up]').onchange = async e => { const f = e.target.files[0]; if (!f) return; await upload('/assets', { request_id: r.request_id }, f); };
+    });
+    const sg = $('sheetGo'); if (sg) sg.onclick = sheetFlow;
+    $('author').querySelectorAll('.pcard').forEach(card => card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      const r = await L(`/assets/${card.dataset.id}/review`, { method: 'POST', body: { decision: b.dataset.act, label: card.querySelector('.plabel').value.trim() || undefined } });
+      toast(r.asset ? (b.dataset.act === 'approve' ? '승인했어요. 이제 문제에 들어가요' : '다시 만들기로 했어요') : '저장하지 못했어요'); renderAuthor();
+    }));
+  }
+  const fileB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+  async function upload(path, extra, f) {
+    if (f.size > 15 * 1024 * 1024) return toast('15MB보다 작은 그림을 올려 주세요');
+    toast('올리는 중…');
+    const r = await L(path, { method: 'POST', body: { image_base64: await fileB64(f), ...extra } });
+    if (r.status === 401) return Auth.expired();
+    toast(r.error || r.detail ? `올리지 못했어요 ${typeof r.detail === 'string' ? '· ' + r.detail : ''}` : (r.notice || '올렸어요. 아래에서 승인해 주세요'));
+    renderAuthor();
+  }
+  function copy(t) {
+    (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('프롬프트를 복사했어요. ChatGPT에 붙여 넣으세요'),
+      () => { const ta = document.createElement('textarea'); ta.value = t; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('프롬프트를 복사했어요'); });
+  }
+  async function sheetFlow() {
+    const ids = [...picked], r = await L('/requests/sheet-prompt', { method: 'POST', body: { request_ids: ids } });
+    if (r.error || !r.prompt) return toast(r.detail || '만들지 못했어요');
+    const names = r.order.map(id => lib.reqs.find(x => x.request_id === id)?.label || '');
+    const bg = document.createElement('div'); bg.className = 'modalbg open';
+    bg.innerHTML = `<div class="modal sheetm"><button class="close" aria-label="닫기">✕</button><h2>한 장에 <em>${ids.length}개</em> 만들기</h2>
+      <p class="sub">① 프롬프트를 복사해 ChatGPT에 붙여 넣고 ② 나온 그림을 올리면 칸별로 잘라서 넣어 드려요.</p>
+      <div class="sgrid" style="grid-template-columns:repeat(${r.cols},1fr)">${names.map((n, i) => `<span><b>${i + 1}</b>${esc(n)}</span>`).join('')}</div>
+      <textarea readonly rows="7">${esc(r.prompt)}</textarea>
+      <div class="enbtns"><button class="b1" data-x="copy">📋 프롬프트 복사</button><label class="b2 up">⬆️ 다 만든 그림 올리기<input type="file" accept="image/*" hidden></label></div></div>`;
+    document.body.append(bg);
+    const close = () => bg.remove();
+    bg.querySelector('.close').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
+    bg.querySelector('[data-x=copy]').onclick = () => copy(r.prompt);
+    bg.querySelector('input[type=file]').onchange = async e => { const f = e.target.files[0]; if (!f) return; close(); picked.clear(); await upload('/assets/sheet', { rows: r.rows, cols: r.cols, request_ids: r.order }, f); };
+  }
+  // 탭 배지: 처음 들어올 때 요청 수만 가볍게
+  async function loadBadge() { const r = await L('/requests'); if (r.items) { lib.open = r.open_count; setBadge(); } }
 
   function gate() { $('pApp').hidden = true; $('pGate').hidden = false; }
   $('pGateBtn').onclick = () => Auth.login();
   function onAuth() {
     if (!Auth.isReady()) return;
-    if (Auth.isParent()) { $('pGate').hidden = true; $('pApp').hidden = false; openTab(tab, true); }
+    if (Auth.isParent()) { $('pGate').hidden = true; $('pApp').hidden = false; openTab(tab, true); if (tab !== 'author') loadBadge(); }
     else if (Auth.user()) { location.replace('/'); }        // 아이로 로그인돼 있으면 보호자 페이지에 들어올 수 없음
     else { gate(); $('pGateBtn').textContent = '보호자 로그인'; }
   }

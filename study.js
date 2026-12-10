@@ -140,7 +140,7 @@
     pic.style.fontSize = ''; fitPic(pic);
     $('qChoices').className = 'choices' + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
-    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span><span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span></button>`).join('');
+    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
     if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
     $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = e => {
       if (e.target.closest('.csay')) { e.stopPropagation(); const c = it.choices[+b.dataset.i]; say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
@@ -151,7 +151,11 @@
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
-  const speakChoice = c => JAMO[c] || (/^[ㅏ-ㅣ]$/.test(c) ? c.normalize('NFKC') : String(c).replace(/→/g, ', 그다음 ').replace(/\?/g, ''));
+  const VOW = { 'ㅏ': '아', 'ㅐ': '애', 'ㅑ': '야', 'ㅒ': '얘', 'ㅓ': '어', 'ㅔ': '에', 'ㅕ': '여', 'ㅖ': '예', 'ㅗ': '오', 'ㅘ': '와', 'ㅙ': '왜', 'ㅚ': '외', 'ㅛ': '요', 'ㅜ': '우', 'ㅝ': '워', 'ㅞ': '웨', 'ㅟ': '위', 'ㅠ': '유', 'ㅡ': '으', 'ㅢ': '의', 'ㅣ': '이' };
+  // 낱자(ㄱ, ㅏ)는 이름으로 읽기: ㄱ→기역, ㅏ→아, 'ㄱ + ㅏ'→기역 더하기 아
+  const speakChoice = c => String(c).replace(/[ㄱ-ㅎㅏ-ㅣ]/g, ch => ' ' + (JAMO[ch] || VOW[ch] || ch) + ' ').replace(/\+/g, ' 더하기 ').replace(/→/g, ', 그다음 ').replace(/[?□]/g, '').replace(/\s+/g, ' ').trim();
+  // 글자가 없는 그림(이모지)만 있는 보기에는 🔊를 달지 않음
+  const hasWords = c => /[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9]/.test(String(c));
   // 그림이 칸 밖으로 나가면 글자 크기를 줄여서 맞춤
   function fitPic(pic) {
     if (pic.hidden) return;

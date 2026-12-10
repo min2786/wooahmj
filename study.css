@@ -107,3 +107,10 @@
 .choice{min-height:96px;font-size:40px}.choices.jamo .choice{font-size:76px}
 @media(max-width:1100px) and (min-width:761px){.qcard h2{font-size:34px}.qpic.emoji{font-size:68px}.qpic.big{font-size:88px}}
 @media(max-width:760px){.qcard h2{font-size:28px}.qpic{min-height:180px;padding:16px 14px}.qpic.emoji{font-size:60px}.qpic.emoji.long{font-size:40px}.qpic.big{font-size:76px}.qpic.text{font-size:30px}.choice{min-height:80px;font-size:32px}.choices.jamo .choice{font-size:48px}}
+/* 단원 카드: 가운데 정렬 + 크게 */
+.unit{height:178px;align-items:center;justify-content:center;text-align:center;padding:14px 12px}
+.unit .num{width:40px;height:40px;font-size:22px}
+.unit b{font-size:22px;margin:10px 0 4px}.unit small{font-size:14px}
+.unit .st{margin-top:10px;width:100%;justify-content:center;gap:12px;font-size:14px}.unit .st .s{font-size:16px}
+.unit .tag{top:10px;right:10px}
+@media(max-width:760px){.unit{height:158px}.unit b{font-size:19px}.unit small{font-size:12px}}

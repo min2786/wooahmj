@@ -1,0 +1,9 @@
+.git
+src
+migrations
+wrangler.jsonc
+node_modules
+.wrangler
+.gitignore
+.assetsignore
+*.md

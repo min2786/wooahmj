@@ -1,5 +1,6 @@
 // 우아한남매 공부방 — API (D1) + 정적 페이지
 const SESSION_DAYS = 30;
+const PARENT_IDLE_SEC = 15 * 60;
 const MAX_FAIL = 5;          // 연속으로 틀리면
 const LOCK_SEC = 60;         // 1분 잠금
 
@@ -26,8 +27,10 @@ async function sessionUser(req, env) {
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (!token) return null;
   const row = await env.DB.prepare(
-    'SELECT u.id, u.name, u.nickname, s.token FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?'
+    'SELECT u.id, u.name, u.nickname, u.role, s.token FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?'
   ).bind(token, now()).first();
+  if (row && row.role === 'parent')   // 보호자는 15분 동안 아무것도 안 하면 잠김 (요청할 때마다 연장)
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').bind(now() + PARENT_IDLE_SEC, token).run();
   return row || null;
 }
 
@@ -49,7 +52,8 @@ async function checkPin(env, user, pin) {
 
 
 // ── 공부하기 ──────────────────────────────────────────
-const BOOKS = { kor: 5, math: 5, hangul: 5, creative: 5 };   // 교재별 단원 수
+const BOOKS = { kor: 5, math: 5, hangul: 5, creative: 5 };
+const BOOK_NAMES = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력' };   // 교재별 단원 수
 const kstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
 const starsFor = (c, t) => { const r = c / t; return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0; };
 
@@ -97,7 +101,10 @@ async function studyApi(req, env, path, u) {
         ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds),
     ]);
     const row = await env.DB.prepare('SELECT stars FROM progress WHERE user_id = ? AND book = ? AND unit = ?').bind(u.id, book, unit).first();
-    return json({ ok: true, stars, best_stars: row.stars, unlocked_next: row.stars >= 1 && unit < BOOKS[book] ? unit + 1 : null });
+    const g = stars >= 1 ? await grantStudy(env, u.id, book, unit, `${BOOK_NAMES[book]} ${unit}단원 완료`) : { gained_x2: 0, why: 'stars' };
+    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
+    return json({ ok: true, stars, best_stars: row.stars, unlocked_next: row.stars >= 1 && unit < BOOKS[book] ? unit + 1 : null,
+      points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }
   return null;
 }
@@ -121,11 +128,84 @@ async function engineStatus(env) {
   catch { return { configured: true, online: false }; }
 }
 
+
+// ── 포인트 통장 (공부방·최씨네 게임장 공용, 0.5점 단위: amount_x2 1 = 0.5점) ─────────
+const KST_MIDNIGHT = () => Math.floor((Date.parse(kstDay() + 'T00:00:00Z') - 9 * 3600e3) / 1000);
+async function pointRules(env) {
+  const { results } = await env.DB.prepare('SELECT key, value FROM point_rules').all();
+  const r = Object.fromEntries(results.map(x => [x.key, x.value]));
+  return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2 };
+}
+async function pointSummary(env, uid) {
+  const row = await env.DB.prepare(`SELECT
+      (SELECT COALESCE(SUM(amount_x2),0) FROM points_ledger WHERE user_id = ?1) AS balance_x2,
+      (SELECT COALESCE(SUM(amount_x2),0) FROM points_ledger WHERE user_id = ?1 AND kind = 'study' AND created_at >= ?2) AS today_x2`)
+    .bind(uid, KST_MIDNIGHT()).first();
+  return row;
+}
+// 단원 완료 적립: 같은 단원은 하루 한 번, 하루 한도까지만. 한 문장으로 처리해 동시에 와도 한도를 넘지 않음.
+async function grantStudy(env, uid, book, unit, reason) {
+  const ref = `study:${uid}:${book}:${unit}:${kstDay()}`;
+  const r = await env.DB.prepare(`INSERT OR IGNORE INTO points_ledger (user_id, amount_x2, kind, source, reason, ref)
+      SELECT ?1, MIN(r.unit, r.cap - t.got), 'study', 'wooahmj', ?2, ?3
+      FROM (SELECT (SELECT value FROM point_rules WHERE key = 'unit_x2') AS unit, (SELECT value FROM point_rules WHERE key = 'daily_cap_x2') AS cap) r,
+           (SELECT COALESCE(SUM(amount_x2),0) AS got FROM points_ledger WHERE user_id = ?1 AND kind = 'study' AND created_at >= ?4) t
+      WHERE r.unit > 0 AND r.cap - t.got > 0`).bind(uid, reason, ref, KST_MIDNIGHT()).run();
+  if (r.meta.changes) {
+    const row = await env.DB.prepare('SELECT amount_x2 FROM points_ledger WHERE ref = ?').bind(ref).first();
+    return { gained_x2: row.amount_x2, why: null };
+  }
+  const already = await env.DB.prepare('SELECT 1 FROM points_ledger WHERE ref = ?').bind(ref).first();
+  return { gained_x2: 0, why: already ? 'already' : 'cap' };
+}
+
+async function pointsApi(req, env, path, u) {
+  const m = req.method;
+  if (path === '/api/points/me' && m === 'GET') {
+    if (u.role === 'parent') return json({ error: 'child_only' }, 403);
+    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
+    return json({ ...sum, ...rules });
+  }
+  if (!path.startsWith('/api/parent/')) return null;
+  if (u.role !== 'parent') return json({ error: 'parent_only' }, 403);
+
+  if (path === '/api/parent/overview' && m === 'GET') {
+    const kids = (await env.DB.prepare("SELECT id, name, nickname FROM users WHERE role = 'child' ORDER BY rowid").all()).results;
+    for (const k of kids) Object.assign(k, await pointSummary(env, k.id));
+    const log = (await env.DB.prepare(`SELECT l.id, l.user_id, u.name, l.amount_x2, l.kind, l.source, l.reason, l.created_at,
+        (SELECT SUM(amount_x2) FROM points_ledger x WHERE x.user_id = l.user_id AND x.id <= l.id) AS after_x2
+      FROM points_ledger l JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 80`).all()).results;
+    return json({ kids, rules: await pointRules(env), log, today: kstDay() });
+  }
+  if (path === '/api/parent/adjust' && m === 'POST') {
+    const b = await body(req);
+    const uid = String(b.user || ''), amt = Number(b.amount_x2), reason = String(b.reason || '').trim().slice(0, 40);
+    if (!Number.isInteger(amt) || amt === 0 || Math.abs(amt) > 200 || !reason) return json({ error: 'bad_request' }, 400);
+    const kid = await env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'child'").bind(uid).first();
+    if (!kid) return json({ error: 'no_user' }, 404);
+    await env.DB.prepare("INSERT INTO points_ledger (user_id, amount_x2, kind, source, reason) VALUES (?, ?, 'parent', 'wooahmj', ?)").bind(uid, amt, reason).run();
+    return json({ ok: true, ...(await pointSummary(env, uid)) });
+  }
+  if (path === '/api/parent/rules' && m === 'PUT') {
+    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20 }, stmts = [];
+    for (const [k, max] of Object.entries(lim)) {
+      if (b[k] === undefined) continue;
+      const v = Number(b[k]);
+      if (!Number.isInteger(v) || v < 0 || v > max) return json({ error: 'bad_request', field: k }, 400);
+      stmts.push(env.DB.prepare('INSERT INTO point_rules (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v));
+    }
+    if (!stmts.length) return json({ error: 'bad_request' }, 400);
+    await env.DB.batch(stmts);
+    return json({ ok: true, rules: await pointRules(env) });
+  }
+  return null;
+}
+
 async function api(req, env, path) {
   const m = req.method;
 
   if (path === '/api/users' && m === 'GET') {
-    const { results } = await env.DB.prepare('SELECT id, name, nickname FROM users ORDER BY rowid').all();
+    const { results } = await env.DB.prepare('SELECT id, name, nickname, role FROM users ORDER BY rowid').all();
     return json({ users: results });
   }
 
@@ -139,15 +219,15 @@ async function api(req, env, path) {
     const token = randomHex(32);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now()),
-      env.DB.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').bind(token, user.id, now() + SESSION_DAYS * 86400),
+      env.DB.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').bind(token, user.id, now() + (user.role === 'parent' ? PARENT_IDLE_SEC : SESSION_DAYS * 86400)),
     ]);
-    return json({ token, user: { id: user.id, name: user.name, nickname: user.nickname } });
+    return json({ token, user: { id: user.id, name: user.name, nickname: user.nickname, role: user.role } });
   }
 
   if (path === '/api/me' && m === 'GET') {
     const u = await sessionUser(req, env);
     if (!u) return json({ error: 'unauthorized' }, 401);
-    return json({ user: { id: u.id, name: u.name, nickname: u.nickname } });
+    return json({ user: { id: u.id, name: u.name, nickname: u.nickname, role: u.role } });
   }
 
   if (path === '/api/logout' && m === 'POST') {
@@ -179,9 +259,17 @@ async function api(req, env, path) {
     return json(await engineStatus(env));
   }
 
+  if (path.startsWith('/api/points/') || path.startsWith('/api/parent/')) {
+    const u = await sessionUser(req, env);
+    if (!u) return json({ error: 'unauthorized' }, 401);
+    const r = await pointsApi(req, env, path, u);
+    if (r) return r;
+  }
+
   if (path.startsWith('/api/study/')) {
     const u = await sessionUser(req, env);
     if (!u) return json({ error: 'unauthorized' }, 401);
+    if (u.role === 'parent') return json({ error: 'child_only' }, 403);
     const r = await studyApi(req, env, path, u);
     if (r) return r;
   }

@@ -87,3 +87,5 @@
 .engchip{display:none;align-items:center;gap:6px;background:#fff1ee;border:1px solid #ffb2a2;color:#c0583e;border-radius:18px;padding:8px 14px;font:15px Jua;cursor:pointer}.engchip.on{display:flex}
 .enrobot{mix-blend-mode:multiply}.modal.engine .sub,.modal.engine h2{word-break:keep-all}
 @media(max-width:760px){.enbtns{grid-template-columns:1fr}.modal.engine .sub{font-size:15px}.modal.engine h2{font-size:24px}}
+.earn{margin:-4px 0 14px;background:linear-gradient(90deg,#fff3c9,#ffe7a3);border:1px solid #f3c552;border-radius:16px;padding:10px 12px;display:flex;align-items:center;justify-content:center;gap:8px;font:18px Jua;color:#7a4a00;flex-wrap:wrap}.earn small{font:13px 'Gowun Dodum';font-weight:bold;color:#a0701a}
+.earn.off{background:#f4efe9;border-color:#e3d6cb;color:#7a6250}.earn.off small{color:#8b7563}

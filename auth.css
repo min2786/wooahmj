@@ -44,3 +44,14 @@
 .setuser b{font:17px Jua;color:#56280f}.setuser small{display:block;font-size:12px;color:#8b4d37}
 .savebtn{width:100%;border:0;border-radius:22px;background:linear-gradient(90deg,#ab79d1,#8049b1);color:#fff;padding:13px;font:17px Jua;cursor:pointer;margin-top:4px;box-shadow:0 4px 9px #7440a735}
 .ok{color:#5b9e2c}
+/* 보호자 카드·포인트 칩 */
+#loginModal{width:min(560px,94vw)}
+.pick.three{grid-template-columns:repeat(3,1fr);gap:12px}
+.kid.parentkid{background:#faf5ff;border-color:#dcc6ef}.kid.parentkid:hover{border-color:#a975d4;box-shadow:0 6px 14px #a975d430}
+.avatar.parent-avatar{background:#efe4fa!important;display:grid!important;place-items:center;font-size:46px;line-height:1}
+.pinhead .parent-avatar,.setuser .parent-avatar{font-size:24px}.loginbtn .parent-avatar{font-size:15px}
+.ptchip{display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#fff3c9,#ffe08a);border:1px solid #f3c552;color:#7a4a00;border-radius:20px;padding:6px 12px 6px 9px;font:16px Jua;box-shadow:0 2px 6px #c9900025;margin-right:8px;white-space:nowrap}
+.ptchip svg{width:20px;height:20px}.ptchip small{font:12px 'Gowun Dodum';font-weight:bold;color:#a0701a}
+.ptchip.bump{animation:ptbump .6s}@keyframes ptbump{30%{transform:scale(1.18)}}
+.usermenu{min-width:180px}
+@media(max-width:560px){.pick.three{gap:8px}.pick.three .kid{padding:12px 4px 10px}.pick.three .avatar{width:64px;height:64px;flex-basis:64px;background-size:167px 115px}.pick.three .boy-avatar{background-position:-17px -20px}.pick.three .girl-avatar{background-position:-77px -25px}.pick.three .parent-avatar{font-size:30px}.pick.three .kid b{font-size:18px}.pick.three .kid small{font-size:11px}.ptchip{padding:5px 9px 5px 7px;font-size:14px;margin-right:4px}}

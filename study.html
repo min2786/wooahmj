@@ -17,11 +17,11 @@
 <aside class="side"><section class="card helper"><img src="/img/boy.png" alt="도움말을 주는 아이" id="helperImg"><div class="bubble"><b>💡 도움말</b><br><span id="qHelp">천천히 읽고 골라 보세요!</span></div></section>
 <section class="card"><div class="score2"><div><b class="ok" id="sOk">0</b><span>맞았어요</span></div><div><b class="re" id="sRe">0</b><span>다시 해요</span></div><div><b class="st" id="sSt">10</b><span>남은 문제</span></div></div></section>
 <div class="tools2"><button id="qSay">🔊 문제 듣기</button><button id="qHint">💡 힌트 보기</button></div></aside></div></main>
-<div class="donebg" id="done" hidden><div class="finish"><div class="big" id="dStars"></div><h2 id="dTitle"></h2><p id="dMsg"></p><div class="sum"><div><b id="dScore"></b><span>맞힌 문제</span></div><div><b id="dTime"></b><span>걸린 시간</span></div><div><b id="dGain"></b><span>받은 별</span></div></div><div class="btns"><button class="b1" id="dRetry">다시 풀기</button><button class="b2" id="dNext">다음 단원 ›</button></div></div></div>
+<div class="donebg" id="done" hidden><div class="finish"><div class="big" id="dStars"></div><h2 id="dTitle"></h2><p id="dMsg"></p><div class="earn" id="dEarn" hidden></div><div class="sum"><div><b id="dScore"></b><span>맞힌 문제</span></div><div><b id="dTime"></b><span>걸린 시간</span></div><div><b id="dGain"></b><span>받은 별</span></div></div><div class="btns"><button class="b1" id="dRetry">다시 풀기</button><button class="b2" id="dNext">다음 단원 ›</button></div></div></div>
 <div class="modalbg" id="engineBg" role="dialog" aria-modal="true" aria-labelledby="engineTitle"><div class="modal engine"><button class="close" id="engineClose" aria-label="닫기">✕</button>
 <img src="/img/robot.png" alt="" class="enrobot"><h2 id="engineTitle">집 컴퓨터가 <em>꺼져 있어요</em></h2>
 <p class="sub">엄마·아빠에게 <b>집 컴퓨터를 켜 달라고</b> 말해 주세요.<br>컴퓨터가 켜지면 나에게 꼭 맞는 문제가 나와요!</p>
 <div class="enbtns"><button class="b1" id="engineRetry">다시 확인하기</button><button class="b2" id="engineOk">연습 문제로 공부하기</button></div><div class="msg" id="engineMsg"></div></div></div>
-<div class="gate" id="gate" hidden><div class="gatecard"><span class="avatar boy-avatar"></span><span class="avatar girl-avatar"></span><h2>로그인하고 공부해요!</h2><p>내 이름을 고르면 공부한 기록이 저장돼요</p><button id="gateBtn">로그인하기</button></div></div>
+<div class="gate" id="gate" hidden><div class="gatecard"><span class="avatar boy-avatar"></span><span class="avatar girl-avatar"></span><h2 id="gateTitle">로그인하고 공부해요!</h2><p id="gateText">내 이름을 고르면 공부한 기록이 저장돼요</p><button id="gateBtn">로그인하기</button></div></div>
 <script src="/auth.js"></script><script src="/content.js"></script><script src="/study.js"></script>
 </body></html>

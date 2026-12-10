@@ -189,7 +189,7 @@
     $('dTitle').innerHTML = `${unit}단원 <em>완료!</em>`;
     $('dScore').textContent = `${correct}/${N}`;
     $('dTime').textContent = seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`;
-    $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요';
+    $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요'; $('dEarn').hidden = true;
     $('done').hidden = false;
     const r = await Auth.call('/api/study/result', { method: 'POST', body: { book, unit, correct, total: N, seconds, wrong } });
     if (r.status === 401) { $('done').hidden = true; return Auth.expired(); }
@@ -200,6 +200,16 @@
     const nm = CALL[Auth.user()] || '';
     $('dMsg').textContent = r.stars === 3 ? `${nm}, 정말 잘했어요!` : r.stars >= 1 ? `${nm}, 잘했어요! 틀린 문제를 다시 풀면 별을 더 받을 수 있어요` : '조금만 더 연습해 볼까요? 5문제 이상 맞히면 다음 단원이 열려요';
     $('dTitle').innerHTML = r.stars >= 1 ? `${unit}단원 <em>완료!</em>` : `${unit}단원 <em>다시 도전!</em>`;
+    const P = r.points, f = Auth.fmt, e = $('dEarn');
+    if (P) {
+      Auth.setPoints({ balance_x2: P.balance_x2, today_x2: P.today_x2, daily_cap_x2: P.daily_cap_x2 });
+      const chip = document.getElementById('ptChip'); if (chip && P.gained_x2) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+      e.hidden = false; e.className = 'earn' + (P.gained_x2 ? '' : ' off');
+      e.innerHTML = P.gained_x2 ? `⭐ +${f(P.gained_x2)}P 받았어요! <small>오늘 ${f(P.today_x2)} / ${f(P.daily_cap_x2)}P</small>`
+        : P.why === 'cap' ? `🌙 오늘 받을 포인트를 다 모았어요! <small>내일 또 받을 수 있어요 (${f(P.today_x2)} / ${f(P.daily_cap_x2)}P)</small>`
+        : P.why === 'already' ? `🔁 이 단원 포인트는 오늘 이미 받았어요 <small>다른 단원을 마치면 또 받아요</small>`
+        : `별 1개 이상 받으면 포인트를 받아요 <small>5문제 이상 맞혀 봐요</small>`;
+    } else e.hidden = true;
     const next = r.unlocked_next;
     $('dNext').hidden = false;
     $('dNext').textContent = next ? `${next}단원 시작 ›` : '단원 목록 ›';
@@ -239,6 +249,14 @@
   // ── 로그인 연동 ──
   function onAuth() {
     if (!Auth.isReady()) return;
+    if (Auth.isParent()) {
+      $('gate').hidden = false; $('gateTitle').textContent = '보호자로 들어와 있어요';
+      $('gateText').textContent = '공부는 아이 이름으로 들어와서 해요'; $('gateBtn').textContent = '아이로 바꾸기';
+      $('gateBtn').onclick = async () => { await Auth.call('/api/logout', { method: 'POST' }); Auth.expired(); };
+      return;
+    }
+    $('gateTitle').textContent = '로그인하고 공부해요!'; $('gateText').textContent = '내 이름을 고르면 공부한 기록이 저장돼요';
+    $('gateBtn').textContent = '로그인하기'; $('gateBtn').onclick = () => Auth.login();
     if (Auth.user()) { $('gate').hidden = true; sel = null; st = null; load(); }
     else { $('gate').hidden = false; if (!$('quiz').hidden) { q = null; $('quiz').hidden = true; $('app').hidden = false; } $('done').hidden = true; }
   }

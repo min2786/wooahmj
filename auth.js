@@ -2,13 +2,13 @@
 (() => {
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="#ff9f1c" stroke="#c96a00" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `
-<div class="usermenu" id="userMenu"><button id="menuParent" hidden>⭐ 포인트 관리</button><button id="menuSettings">⚙ 비밀번호 설정</button><button id="menuLogout">↩ 로그아웃</button></div>
+<div class="usermenu" id="userMenu"><button id="menuParent" hidden>🏫 선생님방</button><button id="menuSettings">⚙ 비밀번호 설정</button><button id="menuLogout">↩ 로그아웃</button></div>
 <div class="modalbg" id="loginBg"><div class="modal" id="loginModal">
  <button class="close" data-close aria-label="닫기">✕</button>
  <div id="stepPick"><h2>누가 들어올까요<em>?</em></h2><p class="sub">내 이름을 눌러 주세요</p>
   <div class="pick three"><button class="kid" data-kid="inwoo"><span class="avatar boy-avatar"></span><b>인우</b><small>우아한인우</small></button>
   <button class="kid" data-kid="ain"><span class="avatar girl-avatar"></span><b>아인이</b><small>우아한아인</small></button>
-  <button class="kid parentkid" data-kid="parent"><span class="avatar parent-avatar">🔒</span><b>보호자</b><small>포인트·설정 관리</small></button></div></div>
+  <button class="kid parentkid" data-kid="parent"><span class="avatar parent-avatar">🔒</span><b>보호자</b><small>선생님방·포인트 관리</small></button></div></div>
  <div id="stepPin" hidden><div class="pinhead"><span class="avatar" id="pinAvatar"></span><h2 id="pinName"></h2></div><p class="sub">비밀번호 4자리를 눌러 주세요</p>
   <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
   <div class="pad" id="pad"></div><div class="msg" id="pinMsg"></div></div>
@@ -60,6 +60,7 @@
     if (user) b.innerHTML = `${avatarHtml(user)}<span>${KIDS[user].name}</span>`;
     else b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>로그인</span>';
     $('menuParent').hidden = !isParent();
+    document.querySelectorAll('[data-teacher]').forEach(a => a.hidden = !!user && !isParent());   // 아이로 로그인하면 선생님방 메뉴 숨김
     if (!user) { points = null; drawChip(); } else if (ready) refreshPoints();
   }
   function open(id) { $(id).classList.add('open'); }
@@ -80,7 +81,7 @@
   }
   async function submitPin() {
     busy = true; const r = await call('/api/login', { method: 'POST', body: { user: pick, pin: buf } }); busy = false;
-    if (r.token) { tok.set(r.token); user = r.user.id; render(); close(); if (isParent() && !location.pathname.startsWith('/parent')) location.href = '/parent'; }
+    if (r.token) { tok.set(r.token); user = r.user.id; render(); close(); if (isParent() && !location.pathname.startsWith('/teacher')) location.href = '/teacher'; }
     else { $('pinMsg').textContent = errText(r); shake('loginModal'); buf = ''; dots(); }
   }
   function press(v) {
@@ -107,7 +108,7 @@
   }
   $('loginBtn').onclick = e => { e.stopPropagation(); if (user) $('userMenu').classList.toggle('open'); else showPick(); };
   document.addEventListener('click', () => $('userMenu').classList.remove('open'));
-  $('menuParent').onclick = () => { location.href = '/parent'; };
+  $('menuParent').onclick = () => { location.href = '/teacher'; };
   $('menuSettings').onclick = openSettings;
   $('menuLogout').onclick = async () => {
     const wasParent = isParent();

@@ -1,0 +1,22 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>선생님방 · 우아한남매 공부방</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet"><link rel="stylesheet" href="/study.css"><link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/parent.css"><link rel="stylesheet" href="/teacher.css"></head><body>
+<header class="bar"><div class="barin"><a class="logo" href="/"><span class="brandicon" aria-hidden="true"><svg viewBox="0 0 40 36"><path d="M20 9C15 4 9 3 3 5v23c7-2 13-1 17 4 4-5 10-6 17-4V5c-6-2-12-1-17 4Z"/><path d="M20 10v21M7 10c4-.7 7 .1 10 2M7 16c4-.7 7 .1 10 2M23 12c3-1.9 6-2.7 10-2M23 18c3-1.9 6-2.7 10-2"/></svg></span>우아한남매 공부방</a><nav class="nav"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M6 10v10h12V10M10 20v-6h4v6"/></svg>홈</a><a href="/study"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2.3-2-5.3-2.5-9-1.5V19c3.7-1 6.7-.5 9 1.5 2.3-2 5.3-2.5 9-1.5V4.5C17.3 3.5 14.3 4 12 6Z"/><path d="M12 6v14"/></svg>공부하기</a><a class="active" href="/teacher" data-teacher><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"/></svg>선생님방</a></nav><div class="tools"><button class="loginbtn" id="loginBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>로그인</span></button></div></div></header>
+<main class="sp" id="pApp" hidden>
+<div class="crumb"><a href="/">홈</a>›<b>선생님방</b></div>
+<section class="thero"><h1><em>선생님방</em></h1><p>아이들 공부 기록을 보고, 문제와 그림을 준비하고, 포인트를 관리해요.</p><span class="lock">🔒 보호자 비밀번호로 들어왔어요 · 15분 동안 아무것도 안 하면 자동으로 잠겨요</span><img src="/img/robot.png" alt=""></section>
+<div class="ttabs" role="tablist"><div class="ttab rep" data-tab="report" role="tab" tabindex="0">📊 학습 리포트<span class="kseg"><button data-kid="inwoo"><span class="avatar boy-avatar"></span>인우</button><button data-kid="ain"><span class="avatar girl-avatar"></span>아인이</button></span></div><div class="ttab" data-tab="author" role="tab" tabindex="0">✏️ 출제위원</div><div class="ttab" data-tab="points" role="tab" tabindex="0">⭐ 포인트 관리</div></div>
+<div class="tpanel" id="tab-report"><div id="report"></div></div>
+<div class="tpanel" id="tab-author" hidden><div id="author"></div></div>
+<div class="tpanel" id="tab-points" hidden>
+<div class="pgrid" id="kids"></div>
+<section class="card" style="margin-bottom:14px"><h3>⚙️ 포인트 규칙</h3>
+<div class="rules"><label class="rule"><small>단원을 마치면 (별 1개 이상, 같은 단원은 하루 한 번)</small><div><input id="rUnit" type="number" min="0" max="10" step="0.5"><span>P 적립</span></div></label>
+<label class="rule"><small>하루 공부 적립 한도</small><div><input id="rCap" type="number" min="0" max="100" step="0.5"><span>P 까지</span></div></label>
+<label class="rule"><small>게임 1판 (최씨네 게임장)</small><div><input id="rGame" type="number" min="0" max="10" step="0.5"><span>P 사용</span></div></label></div>
+<div class="rulebar"><p class="lockn">보호자가 직접 준 포인트는 하루 한도에 포함되지 않아요.</p><button class="savebtn rsave" id="rSave">규칙 저장</button></div><div class="msg" id="rMsg"></div></section>
+<section class="card"><h3>📒 포인트 기록 <small class="logsub">최근 80개</small></h3><div class="logwrap"><table class="log"><thead><tr><th>언제</th><th>누가</th><th>내용</th><th>어디서</th><th class="r">변동</th><th class="r">잔액</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
+</div>
+</main>
+<div class="gate" id="pGate" hidden><div class="gatecard"><span class="avatar parent-avatar" style="display:inline-grid;width:72px;height:72px;font-size:36px">🔒</span><h2>선생님방은 보호자만 들어올 수 있어요</h2><p>보호자를 고르고 비밀번호를 넣어 주세요</p><button id="pGateBtn">보호자 로그인</button></div></div>
+<div class="ptoast" id="pToast" role="status" aria-live="polite"></div>
+<script src="/auth.js"></script><script src="/teacher.js"></script>
+</body></html>

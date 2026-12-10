@@ -247,6 +247,48 @@ async function pointsApi(req, env, path, u) {
     await env.DB.prepare("INSERT INTO points_ledger (user_id, amount_x2, kind, source, reason) VALUES (?, ?, 'parent', 'wooahmj', ?)").bind(uid, amt, reason).run();
     return json({ ok: true, ...(await pointSummary(env, uid)) });
   }
+  // 학습 리포트 (아이별)
+  if (path === '/api/parent/report' && m === 'GET') {
+    const uid = new URL(req.url).searchParams.get('user') || 'inwoo';
+    const kid = await env.DB.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'child'").bind(uid).first();
+    if (!kid) return json({ error: 'no_user' }, 404);
+    const today = kstDay(), dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
+    const monday = new Date(Date.parse(today + 'T00:00:00Z') - dow * 86400e3).toISOString().slice(0, 10);
+    const monTs = Math.floor((Date.parse(monday + 'T00:00:00Z') - 9 * 3600e3) / 1000);
+    const [days, att, pts, recent, kor, nuri, prog] = await env.DB.batch([
+      env.DB.prepare('SELECT day, seconds FROM study_days WHERE user_id = ? AND day >= ? ORDER BY day').bind(uid, monday),
+      env.DB.prepare('SELECT COALESCE(SUM(total),0) AS total, COALESCE(SUM(correct),0) AS correct, COUNT(*) AS sets FROM attempts WHERE user_id = ? AND created_at >= ?').bind(uid, monTs),
+      env.DB.prepare("SELECT COALESCE(SUM(amount_x2),0) AS x2 FROM points_ledger WHERE user_id = ? AND kind = 'study' AND created_at >= ?").bind(uid, monTs),
+      env.DB.prepare('SELECT book, unit, correct, total, seconds, created_at FROM attempts WHERE user_id = ? ORDER BY id DESC LIMIT 12').bind(uid),
+      env.DB.prepare("SELECT meta, items, results FROM engine_sets WHERE user_id = ? AND kind = 'kor' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 200").bind(uid),
+      env.DB.prepare('SELECT id, title, domain_ko, indicators, note, done_at FROM nuri_log WHERE user_id = ? ORDER BY id DESC LIMIT 30').bind(uid),
+      env.DB.prepare('SELECT book, unit, stars FROM progress WHERE user_id = ?').bind(uid),
+    ]);
+    const korMap = {};
+    for (const r of kor.results) {
+      const meta = JSON.parse(r.meta), res = JSON.parse(r.results), n = JSON.parse(r.items).length;
+      const k = korMap[meta.standard_key] ||= { key: meta.standard_key, title: meta.title, sets: 0, correct: 0, total: 0 };
+      k.sets++; k.total += n; k.correct += Object.values(res).filter(v => v === 1).length;
+    }
+    let math = null;
+    if (ENGINE_PROFILE[uid] && uid !== 'ain' && engineConfigured(env)) {
+      try {
+        const r = await engineFetch(env, '/api/v1/questions/progress/' + ENGINE_PROFILE[uid], {}, { timeoutMs: 8000 });
+        if (r.ok) {
+          const d = await r.json();
+          math = ['addition', 'subtraction'].map(t => {
+            const x = d.topics?.[t] || {};
+            return { topic: t, index: MATH_LADDER.indexOf(x.current_level), label: MATH_LADDER_KO[MATH_LADDER.indexOf(x.current_level)] || null, label_ko: x.label_ko || null,
+              plateau: !!x.plateau, note: x.parent_note_ko || x.maintenance_check?.parent_note_ko || null, errors: x.frequent_error_patterns || [],
+              first_total: x.first_attempts_total || 0, correct_total: x.correct_total || 0 };
+          });
+        } else math = { off: true };
+      } catch { math = { off: true }; }
+    }
+    return json({ user: kid, today, monday, days: days.results, week: { ...att.results[0], points_x2: pts.results[0].x2 },
+      recent: recent.results, kor: Object.values(korMap), math, ladder: MATH_LADDER_KO,
+      nuri: nuri.results.map(r => ({ ...r, indicators: JSON.parse(r.indicators || '[]') })), books: prog.results });
+  }
   // 놀이 관찰 일지 (선택): 비워 두어도 됨
   if (path === '/api/parent/observe' && m === 'POST') {
     const b = await body(req), id = Number(b.id), note = String(b.note ?? '').trim().slice(0, 500);

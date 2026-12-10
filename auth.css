@@ -56,3 +56,4 @@
 .usermenu{min-width:180px}
 @media(max-width:560px){.pick.three{gap:8px}.pick.three .kid{padding:12px 4px 10px}.pick.three .avatar{width:64px;height:64px;flex-basis:64px;background-size:167px 115px}.pick.three .boy-avatar{background-position:-17px -20px}.pick.three .girl-avatar{background-position:-77px -25px}.pick.three .parent-avatar{font-size:30px}.pick.three .kid b{font-size:18px}.pick.three .kid small{font-size:11px}.ptchip{padding:5px 9px 5px 7px;font-size:14px;margin-right:4px}}
 .usermenu button[hidden]{display:none!important}
+[data-teacher][hidden]{display:none!important}

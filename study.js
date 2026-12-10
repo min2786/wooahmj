@@ -42,6 +42,11 @@
   function render() {
     const me = Auth.user();
     $('hello').innerHTML = `${esc(CALL[me] || '')}, 오늘은 <em>뭘 공부할까?</em>`;
+    // 인우는 연습 교재 없이 맞춤 공부만
+    const onlyEngine = me === 'inwoo';
+    document.querySelectorAll('.practice').forEach(e => e.hidden = onlyEngine);
+    $('heroSub').textContent = onlyEngine ? '나에게 꼭 맞는 문제를 골라 풀어 봐요!' : '교재를 고르고 한 단원씩 차근차근 풀어 봐요!';
+    $('engineOk').textContent = onlyEngine ? '알겠어요' : '연습 문제로 공부하기';
     $('goal').textContent = `${Math.min(st.units_done_today, GOAL)}/${GOAL}단원`;
     $('mins').textContent = `${Math.floor(st.today_seconds / 60)}분`;
     $('stars').textContent = `${st.total_stars}개`;
@@ -270,7 +275,7 @@
     em = r.status === 200 ? r : { off: r.status === 503, err: r.error };
     renderEngine();
   }
-  const offHtml = () => `<div class="engoff"><img src="/img/robot.png" alt=""><div><b>집 컴퓨터가 꺼져 있어서 맞춤 공부를 쉬고 있어요</b><p>엄마·아빠에게 집 컴퓨터를 켜 달라고 말해 주세요. 그동안 아래 교재로 공부할 수 있어요!</p></div><button class="eretry" id="engRe">다시 확인</button></div>`;
+  const offHtml = () => `<div class="engoff"><img src="/img/robot.png" alt=""><div><b>집 컴퓨터가 꺼져 있어서 맞춤 공부를 쉬고 있어요</b><p>엄마·아빠에게 집 컴퓨터를 켜 달라고 말해 주세요.${Auth.user() === 'inwoo' ? ' 켜지면 바로 공부할 수 있어요!' : ' 그동안 아래 교재로 공부할 수 있어요!'}</p></div><button class="eretry" id="engRe">다시 확인</button></div>`;
   function renderEngine() {
     const c = $('engCard'), b = $('engBody');
     if (!em || (!em.kind && !em.off)) { c.hidden = true; return; }

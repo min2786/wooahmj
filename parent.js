@@ -69,11 +69,12 @@
   };
 
   function gate() { $('pApp').hidden = true; $('pGate').hidden = false; }
-  $('pGateBtn').onclick = async () => { if (Auth.user()) { await Auth.call('/api/logout', { method: 'POST' }); Auth.expired(); } else Auth.login(); };
+  $('pGateBtn').onclick = () => Auth.login();
   function onAuth() {
     if (!Auth.isReady()) return;
     if (Auth.isParent()) { $('pGate').hidden = true; $('pApp').hidden = false; load(); }
-    else { gate(); $('pGateBtn').textContent = Auth.user() ? '보호자로 바꾸기' : '보호자 로그인'; }
+    else if (Auth.user()) { location.replace('/'); }        // 아이로 로그인돼 있으면 보호자 페이지에 들어올 수 없음
+    else { gate(); $('pGateBtn').textContent = '보호자 로그인'; }
   }
   document.addEventListener('wooah:auth', onAuth);
   onAuth();

@@ -91,3 +91,9 @@
 .earn.off{background:#f4efe9;border-color:#e3d6cb;color:#7a6250}.earn.off small{color:#8b7563}
 .helper .helperav{width:124px;height:124px;flex:0 0 124px;margin:0 auto;border-width:4px;background-size:323px 222px;background-position:-150px -49px}
 @media(max-width:760px){.helper .helperav{width:86px;height:86px;flex-basis:86px;background-size:224px 154px;background-position:-104px -34px}}
+/* 상단 칩 (안 1): 라벨 고운돋움 굵게, 숫자 Jua 진하게, 세로 가운데 정렬 */
+.shero .chip{--lb-y:-1px;--num-y:1.5px;display:inline-flex;align-items:center;gap:8px;height:43px;padding:0 17px 0 14px;background:#fff;border:1px solid #edc3ad;border-radius:21px;box-shadow:0 3px 8px #64483318;color:#47291d;line-height:1}
+.shero .chip .ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:18px;line-height:1}
+.shero .chip .lb{font:bold 16px/1 'Gowun Dodum';letter-spacing:-.2px;position:relative;top:var(--lb-y,0)}
+.shero .chip i{font:19px/1 Jua;font-style:normal;color:#c2401f;position:relative;top:var(--num-y,0)}
+@media(max-width:760px){.shero .chip{--lb-y:-0.5px;--num-y:1px;height:39px;padding:0 13px 0 11px;gap:6px}.shero .chip .lb{font-size:14px}.shero .chip i{font-size:17px}.shero .chip .ic{font-size:16px;width:20px}}

@@ -109,7 +109,12 @@
   document.addEventListener('click', () => $('userMenu').classList.remove('open'));
   $('menuParent').onclick = () => { location.href = '/parent'; };
   $('menuSettings').onclick = openSettings;
-  $('menuLogout').onclick = async () => { await call('/api/logout', { method: 'POST' }); tok.set(null); user = null; render(); };
+  $('menuLogout').onclick = async () => {
+    const wasParent = isParent();
+    await call('/api/logout', { method: 'POST' }); tok.set(null); user = null;
+    if (wasParent && location.pathname !== '/') { location.href = '/'; return; }   // 보호자 로그아웃 → 메인 페이지
+    render();
+  };
   $('pwSave').onclick = async () => {
     const o = $('pwOld').value, n = $('pwNew').value, n2 = $('pwNew2').value, m = $('setMsg'); m.className = 'msg';
     if (!/^\d{4}$/.test(o)) { m.textContent = '지금 비밀번호 4자리를 넣어 주세요'; return; }

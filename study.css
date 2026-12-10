@@ -97,3 +97,13 @@
 .shero .chip .lb{font:bold 16px/1 'Gowun Dodum';letter-spacing:-.2px;position:relative;top:var(--lb-y,0)}
 .shero .chip i{font:19px/1 Jua;font-style:normal;color:#c2401f;position:relative;top:var(--num-y,0)}
 @media(max-width:760px){.shero .chip{--lb-y:-0.5px;--num-y:1px;height:39px;padding:0 13px 0 11px;gap:6px}.shero .chip .lb{font-size:14px}.shero .chip i{font-size:17px}.shero .chip .ic{font-size:16px;width:20px}}
+/* 문제 크게 + 그림 눌러서 듣기 */
+.qcard h2{font-size:40px;margin:14px 0 18px;line-height:1.25}
+.qpic{min-width:300px;min-height:250px;padding:20px 32px;cursor:pointer;position:relative;transition:transform .12s,box-shadow .12s}
+.qpic:hover{box-shadow:0 0 0 4px #ffd8c8}.qpic:active{transform:scale(.98)}.qpic:focus-visible{outline:3px solid #ff9b80;outline-offset:3px}
+.qpic::after{content:'🔊 눌러서 듣기';position:absolute;right:10px;bottom:8px;font:13px Jua;color:#a75345;background:#fffdf8cc;border-radius:10px;padding:2px 8px}
+.qpic.talk{animation:talk .5s}@keyframes talk{30%{transform:scale(1.04)}}
+.qpic.emoji{font-size:84px}.qpic.emoji.long{font-size:56px}.qpic.big{font-size:104px}.qpic.text{font-size:46px;max-width:640px}
+.choice{min-height:96px;font-size:40px}.choices.jamo .choice{font-size:76px}
+@media(max-width:1100px) and (min-width:761px){.qcard h2{font-size:34px}.qpic.emoji{font-size:68px}.qpic.big{font-size:88px}}
+@media(max-width:760px){.qcard h2{font-size:28px}.qpic{min-height:180px;padding:16px 14px}.qpic.emoji{font-size:60px}.qpic.emoji.long{font-size:40px}.qpic.big{font-size:76px}.qpic.text{font-size:30px}.choice{min-height:80px;font-size:32px}.choices.jamo .choice{font-size:48px}}

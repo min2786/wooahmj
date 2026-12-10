@@ -180,6 +180,10 @@
   };
   $('qHint').onclick = () => { $('qHelp').textContent = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
   $('qSay').onclick = () => say(q.qs[q.idx].say);
+  // 문제 그림(색 사각형) 전체를 눌러도 문제를 읽어 줌
+  const sayQ = () => { if (!q) return; say(q.qs[q.idx].say); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
+  $('qPic').onclick = sayQ;
+  $('qPic').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sayQ(); } };
   $('qBack').onclick = () => closeQuiz(false);
   window.addEventListener('popstate', () => { if (!$('quiz').hidden) closeQuiz(true); });
 

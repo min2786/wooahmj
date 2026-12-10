@@ -271,6 +271,7 @@
     const ladder = t => `<div class="ladder" aria-label="${esc(em.topics[t])} 단계">${L.map((n, i) => `<span class="${i < lv[t]?.index ? 'pass' : i === lv[t]?.index ? 'now' : ''}">${i === lv[t]?.index ? '📍' : i < lv[t]?.index ? '✓' : i + 1}<small>${esc(n)}</small></span>`).join('')}</div>`;
     b.innerHTML = `<div class="engrid"><div class="epanel math"><h4>🧮 맞춤 수학 <small>10문제 · 내 단계에 맞춰 나와요</small></h4>
       ${['addition', 'subtraction'].map(t => `<div class="lrow"><b>${esc(em.topics[t])}</b>${ladder(t)}</div>`).join('')}
+      ${['addition', 'subtraction'].some(t => !(lv[t]?.index >= 0)) ? '<p class="lnote">처음 풀면 내 단계가 정해져요 📍</p>' : ''}
       <div class="ebtns">${Object.entries(em.topics).map(([k, v]) => `<button class="egbtn" data-t="${k}">${esc(v)} 풀기</button>`).join('')}</div></div>
       <div class="epanel kor"><h4>📖 맞춤 국어 <small>주제를 고르면 5문제가 나와요</small></h4><div class="korgrid">${em.kor.map(k => `<button class="kchip" data-k="${esc(k.key)}"><i>${esc(k.icon)}</i><span>${esc(k.title)}</span>${k.done ? `<em>✓${k.done > 1 ? k.done : ''}</em>` : ''}</button>`).join('')}</div></div></div>`;
     b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => startMath(x.dataset.t, x));

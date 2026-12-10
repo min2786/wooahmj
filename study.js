@@ -154,7 +154,7 @@
     $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : '천천히 읽고 골라 보세요!';
     q.tried = [];
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
-    prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))]);
+    prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
   const VOW = { 'ㅏ': '아', 'ㅐ': '애', 'ㅑ': '야', 'ㅒ': '얘', 'ㅓ': '어', 'ㅔ': '에', 'ㅕ': '여', 'ㅖ': '예', 'ㅗ': '오', 'ㅘ': '와', 'ㅙ': '왜', 'ㅚ': '외', 'ㅛ': '요', 'ㅜ': '우', 'ㅝ': '워', 'ㅞ': '웨', 'ㅟ': '위', 'ㅠ': '유', 'ㅡ': '으', 'ㅢ': '의', 'ㅣ': '이' };
@@ -308,7 +308,7 @@
   }
   const mathItem = x => x.format === 'word_problem'
     ? { id: x.id, prompt: '문제를 읽고 답을 골라요', pic: x.prompt, picKind: 'story', choices: x.choices, say: x.prompt, hint: '문제에서 수를 찾아 식으로 써 볼까요?' }
-    : { id: x.id, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt.replace('+', ' 더하기 ').replace('-', ' 빼기 ').replace('×', ' 곱하기 ').replace('= ?', '는 얼마일까요?'), hint: '천천히 다시 세어 볼까요?' };
+    : { id: x.id, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 다시 세어 볼까요?' };
   function engQuiz(mode, set, title, items, extra = {}) {
     stopVoice();
     q = { mode, set, title, qs: items, idx: 0, results: Array(items.length).fill(null), missed: Array(items.length).fill(false), hinted: [], tried: [], elapsed: 0, t0: Date.now(), ...extra };
@@ -388,7 +388,7 @@
       ${fin ? `<div class="nfin">🎉 다 했어요! ${nu.acts.some((_, i) => !nu.done.has(i)) ? '다른 놀이도 해 볼까요?' : '오늘 놀이를 모두 마쳤어요!'}</div>` : ''}`;
     $('nPlay').querySelectorAll('.spk').forEach(b => b.onclick = () => say(b.dataset.say));
     const did = $('nDid'); if (did) did.onclick = nuriStep;
-    prefetch([a.title, ...(a.materials.length ? ['준비물은 ' + a.materials.join(', ') + '이에요'] : []), ...a.steps]);
+    prefetch([a.title, ...(a.materials.length ? ['준비물은 ' + a.materials.join(', ') + '이에요'] : []), ...a.steps].map(speakText));
     stopVoice();
   }
   async function nuriStep() {
@@ -470,8 +470,32 @@
     if (Date.now() < engineOffUntil) return;
     texts.filter(Boolean).forEach(t => { preQ = preQ.then(() => Date.now() < engineOffUntil ? null : engineClip(t)); });
   }
+  // 숫자를 우리말로 바꿔 읽기: 76 → 칠십육, 5개 → 다섯 개, 76 + 3 = ? → 칠십육 더하기 삼은?
+  const SINO = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+  function sino(n) {
+    if (n === 0) return '영';
+    let out = '';
+    [[10000, '만'], [1000, '천'], [100, '백'], [10, '십'], [1, '']].forEach(([u, w]) => {
+      const d = Math.floor(n / u) % (u === 10000 ? 10000 : 10); if (!d) return;
+      out += (u === 10000 ? sino(Math.floor(n / 10000)) : d === 1 && u > 1 ? '' : SINO[d]) + w;
+    });
+    return out;
+  }
+  const NAT1 = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'], NAT10 = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
+  const native = n => n === 20 ? '스무' : NAT10[Math.floor(n / 10)] + NAT1[n % 10];
+  const COUNTER = '개|명|마리|장|권|살|송이|그루|자루|대|척|켤레|벌|번째|번|시간|시|가지|조각|봉지|병|잔|판|줄|칸';
+  function speakText(t) {
+    return String(t)
+      .replace(new RegExp(`(\\d{1,2})\\s*(${COUNTER})(?![가-힣])|(\\d{1,2})\\s*(${COUNTER})`, 'g'), (m, a, c, a2, c2) => { const n = +(a ?? a2), w = c ?? c2; return n > 0 && n < 100 ? native(n) + ' ' + w : m; })
+      .replace(/(\d+)\s*[+＋]\s*/g, '$1 더하기 ').replace(/(\d+)\s*[-−]\s*/g, '$1 빼기 ').replace(/(\d+)\s*[×x]\s*/g, '$1 곱하기 ')
+      .replace(/\s*=\s*[?？□]/g, '〓?').replace(/\s*=\s*/g, '〓 ')
+      .replace(/\d+/g, m => sino(+m))
+      .replace(/([가-힣])〓/g, (m, ch) => ch + ((ch.charCodeAt(0) - 0xac00) % 28 ? '은' : '는')).replace(/〓/g, '')
+      .replace(/\s+/g, ' ').trim();
+  }
   async function say(text) {
     if (!text) return;
+    text = speakText(text);
     stopVoice(); const my = seq; unlock();
     if (Date.now() >= engineOffUntil) {
       const url = await engineClip(text);

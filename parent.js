@@ -41,6 +41,18 @@
     });
     const R = data.rules;
     $('rUnit').value = R.unit_x2 / 2; $('rCap').value = R.daily_cap_x2 / 2; $('rGame').value = R.game_x2 / 2;
+    $('nuriLog').innerHTML = (data.nuri || []).map(n => `<div class="nrow" data-id="${n.id}"><div class="nh"><b>${esc(n.title)}</b><span>${esc(n.name)} · ${when(n.done_at)}${n.domain_ko ? ' · ' + esc(n.domain_ko) : ''}</span></div>
+${n.indicators.length ? `<ul class="nind">${n.indicators.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+<div class="nnote"><textarea maxlength="500" rows="2" placeholder="(선택) 놀이하면서 본 모습을 적어 두세요">${esc(n.note || '')}</textarea><button class="savebtn">저장</button></div></div>`).join('')
+      || '<p class="lockn" style="margin:4px 0">아직 놀이 기록이 없어요. 아인이가 공부하기에서 놀이를 마치면 여기에 쌓여요.</p>';
+    $('nuriLog').querySelectorAll('.nrow').forEach(row => {
+      const btn = row.querySelector('button'), ta = row.querySelector('textarea');
+      btn.onclick = async () => {
+        btn.disabled = true; const r = await Auth.call('/api/parent/observe', { method: 'POST', body: { id: +row.dataset.id, note: ta.value } }); btn.disabled = false;
+        if (r.status === 401) return Auth.expired();
+        toast(r.ok ? '관찰 일지를 저장했어요' : '저장하지 못했어요');
+      };
+    });
     $('logBody').innerHTML = data.log.map(l => {
       const src = l.kind === 'parent' ? 'parent' : l.source, label = l.kind === 'parent' ? '보호자' : SRC[l.source] || l.source;
       return `<tr><td>${when(l.created_at)}</td><td>${esc(l.name)}</td><td>${esc(l.reason || '')}</td><td><span class="src ${src}">${label}</span></td>

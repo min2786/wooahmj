@@ -16,3 +16,10 @@
 .ptoast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);opacity:0;background:#56280f;color:#fff;font:16px Jua;padding:12px 22px;border-radius:22px;box-shadow:0 8px 20px #0003;transition:.25s;pointer-events:none;z-index:70}.ptoast.on{opacity:1;transform:translateX(-50%)}
 @media(max-width:1100px) and (min-width:761px){.phero .art{left:62%;width:24%}.phero h1{font-size:30px}}
 @media(max-width:760px){.phero{height:auto;padding-bottom:14px}.phero .tx{position:relative;left:auto;top:auto;width:auto;padding:18px 18px 0}.phero h1{font-size:28px}.phero .art{display:none}.pgrid{grid-template-columns:1fr}.rules{grid-template-columns:1fr}.rulebar{flex-direction:column;align-items:stretch}.bal b{font-size:32px}}
+.nlog{display:grid;gap:10px;max-height:520px;overflow:auto}
+.nrow{border:1px solid #f0cdbb;border-radius:16px;background:#fffdf8;padding:12px 14px}
+.nh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.nh b{font:18px Jua;color:#56280f}.nh span{font-size:13px;color:#8b4d37}
+.nind{margin:6px 0 8px;padding-left:18px;font-size:13px;color:#6b4a3b;line-height:1.6}
+.nnote{display:flex;gap:8px;align-items:stretch}.nnote textarea{flex:1;border:1px solid #f0cdbb;border-radius:12px;padding:8px 10px;font:14px 'Gowun Dodum';resize:vertical;background:#fff}
+.nnote .savebtn{flex:0 0 auto}
+@media(max-width:760px){.nnote{flex-direction:column}}

@@ -14,7 +14,7 @@
   // ── 저장(진행 중 풀이는 기기에 임시 저장) ──
   const skey = () => 'wooah_session_' + Auth.user();
   const loadSession = () => { try { const s = JSON.parse(localStorage.getItem(skey())); return s && BOOKS[s.book] && s.qs?.length === N ? s : null; } catch (e) { return null; } };
-  const saveSession = () => { try { q ? localStorage.setItem(skey(), JSON.stringify({ ...q, elapsed: q.elapsed + (Date.now() - q.t0) / 1000, t0: undefined })) : localStorage.removeItem(skey()); } catch (e) {} };
+  const saveSession = () => { if (q?.mode) return; try { q ? localStorage.setItem(skey(), JSON.stringify({ ...q, elapsed: q.elapsed + (Date.now() - q.t0) / 1000, t0: undefined })) : localStorage.removeItem(skey()); } catch (e) {} };
   const clearSession = () => { try { localStorage.removeItem(skey()); } catch (e) {} };
 
   // ── 진도 계산 ──
@@ -30,7 +30,7 @@
     if (r.status === 401) return Auth.expired();
     if (r.error) { $('cont').innerHTML = '<p class="cont">기록을 불러오지 못했어요. 새로고침해 주세요.</p>'; return; }
     st = r;
-    checkEngine();
+    checkEngine(); loadEngine();
     if (!sel) {
       const params = new URLSearchParams(location.search).get('book');
       const last = [...st.progress].sort((a, b) => b.last_at - a.last_at)[0];
@@ -118,8 +118,9 @@
     $('helperImg').hidden = girl; $('helperGirl').hidden = !girl;
     $('app').hidden = true; $('quiz').hidden = false; window.scrollTo(0, 0);
     if (history.state?.quiz !== true) history.pushState({ quiz: true }, '');
-    const B = BOOKS[q.book];
-    $('qTitle').textContent = `${B.short} · ${q.unit}단원 ${B.units[q.unit - 1].title}`;
+    $('qBack').textContent = q.mode ? '← 공부하기' : '← 단원 목록';
+    if (q.mode) $('qTitle').textContent = q.title;
+    else { const B = BOOKS[q.book]; $('qTitle').textContent = `${B.short} · ${q.unit}단원 ${B.units[q.unit - 1].title}`; }
     show();
   }
   function closeQuiz(fromPop) {
@@ -134,17 +135,24 @@
     const it = q.qs[q.idx];
     $('qNum').textContent = `문제 ${q.idx + 1}`;
     $('qPrompt').textContent = it.prompt;
-    const pic = $('qPic'); pic.textContent = it.pic;
+    const pic = $('qPic'); pic.textContent = it.pic; pic.hidden = !it.pic;
     pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '');
-    $('qChoices').className = 'choices' + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
-    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}">${esc(c)}</button>`).join('');
-    $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = () => answer(b));
-    $('qFeed').hidden = true; $('qHelp').textContent = '천천히 읽고 골라 보세요!';
+    $('qChoices').className = 'choices' + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
+    // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
+    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span><span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span></button>`).join('');
+    if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
+    $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = e => {
+      if (e.target.closest('.csay')) { e.stopPropagation(); const c = it.choices[+b.dataset.i]; say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
+      answer(b);
+    });
+    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : '천천히 읽고 골라 보세요!';
     q.tried = [];
-    dots(); score(); say(it.say);
+    stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
   }
+  const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
+  const speakChoice = c => JAMO[c] || (/^[ㅏ-ㅣ]$/.test(c) ? c.normalize('NFKC') : String(c).replace(/→/g, ', 그다음 ').replace(/\?/g, ''));
   function dots() {
-    $('qCount').textContent = `${q.idx + 1} / ${N}`;
+    $('qCount').textContent = `${q.idx + 1} / ${q.qs.length}`;
     $('qDots').innerHTML = q.results.map((r, i) => `<i class="${r === true ? 'ok' : r === false ? 'no' : i === q.idx ? 'cur' : ''}"></i>`).join('');
   }
   function score() {
@@ -152,16 +160,28 @@
     $('sRe').textContent = q.missed.filter(Boolean).length;
     $('sSt').textContent = q.results.filter(r => r === null).length;
   }
-  function answer(btn) {
-    if (btn.disabled || q.results[q.idx] !== null) return;
-    const it = q.qs[q.idx], pickv = it.choices[+btn.dataset.i];
-    if (pickv === it.answer) {
+  async function answer(btn) {
+    if (btn.disabled || q.results[q.idx] !== null || q.busy) return;
+    const it = q.qs[q.idx], pickv = it.open ? '' : it.choices[+btn.dataset.i];
+    let right;
+    if (q.mode) {
+      q.busy = true; btn.classList.add('wait');
+      const r = await Auth.call(`/api/engine/${q.mode}/answer`, { method: 'POST', body: q.mode === 'math' ? { set: q.set, id: it.id, answer: pickv, hint_used: !!q.hinted[q.idx] } : { set: q.set, idx: q.idx, answer: pickv } });
+      q.busy = false; btn.classList.remove('wait');
+      if (r.status === 401) return Auth.expired();
+      if (r.status === 503) { window.WooahEngineDown(); return; }
+      if (r.error) { $('qHelp').textContent = '잠깐 문제가 생겼어요. 다시 눌러 주세요'; return; }
+      right = r.is_correct;
+      if (r.first && r.level?.decision === 'promote') q.levelUp = r.level;
+      if (!right && r.first) it.hint = [r.hint_ko, r.strategy_hint?.hint_ko && `${r.strategy_hint.representation ? '[' + r.strategy_hint.representation + '] ' : ''}${r.strategy_hint.hint_ko}`].filter(Boolean).join('\n') || it.hint;
+    } else right = pickv === it.answer;
+    if (right) {
       q.results[q.idx] = !q.missed[q.idx];
       btn.classList.add('right');
       $('qChoices').querySelectorAll('.choice').forEach(b => b.disabled = true);
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback';
       $('qFeedText').textContent = q.missed[q.idx] ? '👏 맞았어요! 다시 도전해서 해냈어요' : '🎉 정답이에요! 정말 잘했어요';
-      $('qNext').textContent = q.idx === N - 1 ? '결과 보기　›' : '다음 문제　›';
+      $('qNext').textContent = q.idx === q.qs.length - 1 ? '결과 보기　›' : '다음 문제　›';
       say(q.missed[q.idx] ? '맞았어요!' : '정답이에요!');
       saveSession(); dots(); score(); $('qNext').focus();
     } else {
@@ -169,16 +189,16 @@
       btn.classList.add('nope'); btn.disabled = true;
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback retry';
       $('qFeedText').textContent = '🤔 다시 한번 골라 볼까요?'; $('qNext').textContent = '힌트 보기';
-      $('qHelp').textContent = it.hint;
+      $('qHelp').innerText = it.hint; if (q.mode) q.hinted[q.idx] = true;
       saveSession(); score();
     }
   }
   $('qNext').onclick = () => {
-    if (q.results[q.idx] === null) { $('qHelp').textContent = q.qs[q.idx].hint; return; }
-    if (q.idx === N - 1) return finish();
+    if (q.results[q.idx] === null) { $('qHelp').innerText = q.qs[q.idx].hint; return; }
+    if (q.idx === q.qs.length - 1) return q.mode ? engineFinish() : finish();
     q.idx++; saveSession(); show();
   };
-  $('qHint').onclick = () => { $('qHelp').textContent = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
+  $('qHint').onclick = () => { if (q.mode) q.hinted[q.idx] = true; $('qHelp').innerText = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
   $('qSay').onclick = () => say(q.qs[q.idx].say);
   // 문제 그림(색 사각형) 전체를 눌러도 문제를 읽어 줌
   const sayQ = () => { if (!q) return; say(q.qs[q.idx].say); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
@@ -196,6 +216,7 @@
     $('dScore').textContent = `${correct}/${N}`;
     $('dTime').textContent = seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`;
     $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요'; $('dEarn').hidden = true;
+    $('dLevel').hidden = true; $('dRetry').hidden = false; $('dRetry').textContent = '다시 풀기';
     $('done').hidden = false;
     const r = await Auth.call('/api/study/result', { method: 'POST', body: { book, unit, correct, total: N, seconds, wrong } });
     if (r.status === 401) { $('done').hidden = true; return Auth.expired(); }
@@ -226,6 +247,153 @@
     const local = st?.progress.find(p => p.book === book && p.unit === unit);
     if (st) { if (local) local.stars = r.best_stars; else st.progress.push({ book, unit, stars: r.best_stars, last_at: Date.now() / 1000 }); }
   }
+
+
+  // ── 엔진 맞춤 공부 (인우: 수학 단계·국어 주제 / 아인: 오늘의 놀이) ──
+  let em = null, emBusy = false;
+  async function loadEngine() {
+    const r = await Auth.call('/api/engine/me');
+    if (r.status === 401) return;
+    em = r.status === 200 ? r : { off: r.status === 503, err: r.error };
+    renderEngine();
+  }
+  const offHtml = () => `<div class="engoff"><img src="/img/robot.png" alt=""><div><b>집 컴퓨터가 꺼져 있어서 맞춤 공부를 쉬고 있어요</b><p>엄마·아빠에게 집 컴퓨터를 켜 달라고 말해 주세요. 그동안 아래 교재로 공부할 수 있어요!</p></div><button class="eretry" id="engRe">다시 확인</button></div>`;
+  function renderEngine() {
+    const c = $('engCard'), b = $('engBody');
+    if (!em || (!em.kind && !em.off)) { c.hidden = true; return; }
+    c.hidden = false;
+    if (em.off) { b.innerHTML = offHtml(); $('engRe').onclick = () => { b.innerHTML = '<p class="eload">확인하는 중…</p>'; loadEngine(); checkEngine(true); }; return; }
+    if (em.kind === 'nuri') {
+      b.innerHTML = `<div class="nurigo"><img src="/img/creative.png" alt=""><div><b>엄마·아빠랑 하는 오늘의 놀이</b><p>놀이를 하나 끝까지 하면 <em>⭐ ${Auth.fmt(em.nuri_x2)}P</em>를 받아요${em.today_done ? ` · 오늘 ${em.today_done}개 했어요` : ''}</p></div><button class="egbtn" id="nuriGo">🎈 놀이 받기</button></div>`;
+      $('nuriGo').onclick = startNuri; return;
+    }
+    const L = em.ladder, lv = em.levels || {};
+    const ladder = t => `<div class="ladder" aria-label="${esc(em.topics[t])} 단계">${L.map((n, i) => `<span class="${i < lv[t]?.index ? 'pass' : i === lv[t]?.index ? 'now' : ''}">${i === lv[t]?.index ? '📍' : i < lv[t]?.index ? '✓' : i + 1}<small>${esc(n)}</small></span>`).join('')}</div>`;
+    b.innerHTML = `<div class="engrid"><div class="epanel math"><h4>🧮 맞춤 수학 <small>10문제 · 내 단계에 맞춰 나와요</small></h4>
+      ${['addition', 'subtraction'].map(t => `<div class="lrow"><b>${esc(em.topics[t])}</b>${ladder(t)}</div>`).join('')}
+      <div class="ebtns">${Object.entries(em.topics).map(([k, v]) => `<button class="egbtn" data-t="${k}">${esc(v)} 풀기</button>`).join('')}</div></div>
+      <div class="epanel kor"><h4>📖 맞춤 국어 <small>주제를 고르면 5문제가 나와요</small></h4><div class="korgrid">${em.kor.map(k => `<button class="kchip" data-k="${esc(k.key)}"><i>${esc(k.icon)}</i><span>${esc(k.title)}</span>${k.done ? `<em>✓${k.done > 1 ? k.done : ''}</em>` : ''}</button>`).join('')}</div></div></div>`;
+    b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => startMath(x.dataset.t, x));
+    b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => startKor(x.dataset.k, x));
+  }
+  async function engStart(path, body, btn) {
+    if (emBusy) return null; emBusy = true;
+    const old = btn.innerHTML; btn.classList.add('wait'); btn.innerHTML = '문제 만드는 중…';
+    const r = await Auth.call(path, { method: 'POST', body });
+    emBusy = false; btn.classList.remove('wait'); btn.innerHTML = old;
+    if (r.status === 401) { Auth.expired(); return null; }
+    if (r.status === 503) { window.WooahEngineDown(); em = { off: true }; renderEngine(); return null; }
+    if (r.error) { alert(r.message || '문제를 만들지 못했어요. 잠시 뒤에 다시 해 봐요'); return null; }
+    return r;
+  }
+  const mathItem = x => x.format === 'word_problem'
+    ? { id: x.id, prompt: '문제를 읽고 답을 골라요', pic: x.prompt, picKind: 'story', choices: x.choices, say: x.prompt, hint: '문제에서 수를 찾아 식으로 써 볼까요?' }
+    : { id: x.id, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt.replace('+', ' 더하기 ').replace('-', ' 빼기 ').replace('×', ' 곱하기 ').replace('= ?', '는 얼마일까요?'), hint: '천천히 다시 세어 볼까요?' };
+  function engQuiz(mode, set, title, items, extra = {}) {
+    stopVoice();
+    q = { mode, set, title, qs: items, idx: 0, results: Array(items.length).fill(null), missed: Array(items.length).fill(false), hinted: [], tried: [], elapsed: 0, t0: Date.now(), ...extra };
+    openQuiz();
+  }
+  async function startMath(topic, btn) {
+    const r = await engStart('/api/engine/math/start', { topic }, btn); if (!r) return;
+    const go = () => engQuiz('math', r.set, `맞춤 수학 · ${r.topic_ko}`, r.questions.map(mathItem), { topic, level: r.level });
+    if (r.worked_examples?.length && r.level?.index !== (em.levels?.[topic]?.seen ?? -9)) {
+      showExample(r, () => { if (em.levels?.[topic]) em.levels[topic].seen = r.level.index; go(); });
+    } else go();
+  }
+  async function startKor(key, btn) {
+    const r = await engStart('/api/engine/kor/start', { key }, btn); if (!r) return;
+    engQuiz('kor', r.set, `맞춤 국어 · ${r.title}`, r.items.map(x => ({
+      prompt: x.prompt, pic: x.passage, picKind: 'story', choices: x.choices, open: x.open, tips: x.tips,
+      say: [x.passage, x.prompt].filter(Boolean).join(' '), hint: x.open ? '생각한 것을 소리 내어 말해 봐요' : '글을 다시 천천히 읽어 볼까요? 🔊를 눌러 들어 봐도 좋아요' })));
+  }
+  function showExample(r, then) {
+    $('exLv').textContent = `${r.topic_ko} · ${r.level.label_ko}`;
+    $('exBody').innerHTML = r.worked_examples.map(w => `<div class="ex"><div class="exq">${esc(w.prompt.replace('= ?', '= ?'))}</div>${w.representation ? `<span class="exrep">${esc(w.representation)}로 생각해요</span>` : ''}<ol>${w.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>`).join('');
+    $('exBg').classList.add('open');
+    $('exGo').onclick = () => { $('exBg').classList.remove('open'); stopVoice(); then(); };
+  }
+  async function engineFinish() {
+    const seconds = Math.round(q.elapsed + (Date.now() - q.t0) / 1000), done = q;
+    $('dTitle').innerHTML = `${esc(done.title.split(' · ')[1] || '')} <em>완료!</em>`;
+    $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요'; $('dEarn').hidden = true; $('dLevel').hidden = true;
+    $('dTime').textContent = seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`;
+    $('done').hidden = false;
+    const r = await Auth.call('/api/engine/finish', { method: 'POST', body: { set: done.set, seconds } });
+    if (r.status === 401) { $('done').hidden = true; return Auth.expired(); }
+    if (!r.ok) { $('dStars').textContent = '⚠️'; $('dMsg').textContent = r.status === 503 ? '집 컴퓨터가 꺼져서 저장하지 못했어요' : '기록을 저장하지 못했어요. 다시 풀어 주세요'; $('dGain').textContent = '-'; return; }
+    $('dScore').textContent = `${r.correct}/${r.total}`;
+    $('dStars').innerHTML = '★'.repeat(r.stars) + `<span class="off">${'★'.repeat(3 - r.stars)}</span>`;
+    $('dGain').textContent = `★${r.stars}`;
+    const nm = CALL[Auth.user()] || '';
+    $('dMsg').textContent = r.stars === 3 ? `${nm}, 정말 잘했어요!` : r.stars >= 1 ? `${nm}, 잘했어요!` : '조금만 더 연습해 볼까요? 절반 이상 처음에 맞히면 포인트를 받아요';
+    if (done.levelUp) { $('dLevel').hidden = false; $('dLevel').innerHTML = `🎉 다음 단계로 올라갔어요!<small>${esc(done.levelUp.label_ko)}</small>`; }
+    showEarn(r.points, '처음에 절반 이상 맞히면 포인트를 받아요');
+    $('dNext').hidden = false; $('dNext').textContent = '한 번 더 풀기 ›';
+    $('dNext').onclick = () => { $('done').hidden = true; const fake = document.createElement('button'); done.mode === 'math' ? startMath(done.topic, fake) : startKor(done.set && done.korKey, fake); };
+    $('dRetry').textContent = '공부하기로'; $('dRetry').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); };
+    if (done.mode === 'kor') { $('dNext').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); }; $('dNext').textContent = '다른 주제 고르기 ›'; $('dRetry').hidden = true; }
+    q = null; say(r.stars >= 1 ? '다 풀었어요! 잘했어요!' : '다시 도전해 볼까요?');
+    loadEngine();
+  }
+  function showEarn(P, low) {
+    const f = Auth.fmt, e = $('dEarn');
+    if (!P) { e.hidden = true; return; }
+    Auth.setPoints({ balance_x2: P.balance_x2, today_x2: P.today_x2, daily_cap_x2: P.daily_cap_x2 });
+    const chip = document.getElementById('ptChip'); if (chip && P.gained_x2) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+    e.hidden = false; e.className = 'earn' + (P.gained_x2 ? '' : ' off');
+    e.innerHTML = P.gained_x2 ? `⭐ +${f(P.gained_x2)}P 받았어요! <small>오늘 ${f(P.today_x2)} / ${f(P.daily_cap_x2)}P</small>`
+      : P.why === 'cap' ? `🌙 오늘 받을 포인트를 다 모았어요! <small>내일 또 받을 수 있어요 (${f(P.today_x2)} / ${f(P.daily_cap_x2)}P)</small>`
+      : P.why === 'already' ? '🔁 이 포인트는 이미 받았어요' : low;
+  }
+
+  // ── 아인이 놀이: 단계마다 듣고 "다 했어요" ──
+  let nu = null;
+  async function startNuri() {
+    const r = await engStart('/api/engine/nuri/start', {}, $('nuriGo')); if (!r) return;
+    nu = { set: r.set, acts: r.activities, sel: 0, step: 0, done: new Set(), x2: r.nuri_x2, t0: Date.now() };
+    $('app').hidden = true; $('nuri').hidden = false; window.scrollTo(0, 0);
+    if (history.state?.nuri !== true) history.pushState({ nuri: true }, '');
+    $('nPrize').textContent = `놀이 1개 = ⭐ ${Auth.fmt(r.nuri_x2)}P`;
+    renderNuri(true);
+  }
+  function renderNuri(read) {
+    const a = nu.acts[nu.sel], last = a.steps.length, fin = nu.done.has(nu.sel);
+    $('nTabs').innerHTML = nu.acts.map((x, i) => `<button class="ntab${i === nu.sel ? ' sel' : ''}${nu.done.has(i) ? ' fin' : ''}" data-i="${i}">${nu.done.has(i) ? '✅' : '🎈'} ${esc(x.title)}</button>`).join('');
+    $('nTabs').querySelectorAll('.ntab').forEach(b => b.onclick = () => { nu.sel = +b.dataset.i; nu.step = nu.done.has(nu.sel) ? last : 0; nu.t0 = Date.now(); renderNuri(true); });
+    const sp = t => `<button class="spk" data-say="${esc(t)}" aria-label="듣기">🔊</button>`;
+    $('nPlay').innerHTML = `<span class="qn">${esc(a.domain_ko || '놀이')}</span><h2 class="ntitle">${esc(a.title)} ${sp(a.title)}</h2>
+      ${a.materials.length ? `<div class="nmat"><b>준비물</b>${a.materials.map(m => `<span>${esc(m)}</span>`).join('')} ${sp('준비물은 ' + a.materials.join(', ') + '이에요')}</div>` : ''}
+      <ol class="nsteps">${a.steps.map((t, i) => `<li class="${i < nu.step ? 'ok' : i === nu.step && !fin ? 'cur' : 'wait'}"><span class="no">${i < nu.step ? '✓' : i + 1}</span><p>${esc(t)}</p>${sp(t)}${i === nu.step && !fin ? `<button class="did" id="nDid">${i === last - 1 ? '놀이 끝! 🎉' : '다 했어요 ✓'}</button>` : ''}</li>`).join('')}</ol>
+      ${fin ? `<div class="nfin">🎉 다 했어요! ${nu.acts.some((_, i) => !nu.done.has(i)) ? '다른 놀이도 해 볼까요?' : '오늘 놀이를 모두 마쳤어요!'}</div>` : ''}`;
+    $('nPlay').querySelectorAll('.spk').forEach(b => b.onclick = () => say(b.dataset.say));
+    const did = $('nDid'); if (did) did.onclick = nuriStep;
+    stopVoice();
+  }
+  async function nuriStep() {
+    const a = nu.acts[nu.sel];
+    if (nu.step < a.steps.length - 1) { nu.step++; renderNuri(true); return; }
+    $('nDid').disabled = true;
+    const r = await Auth.call('/api/engine/nuri/done', { method: 'POST', body: { set: nu.set, idx: nu.sel, seconds: Math.round((Date.now() - nu.t0) / 1000) } });
+    if (r.status === 401) return Auth.expired();
+    if (!r.ok) { $('nDid').disabled = false; alert('저장하지 못했어요. 다시 눌러 주세요'); return; }
+    nu.done.add(nu.sel); nu.step = a.steps.length; renderNuri(false);
+    $('dTitle').innerHTML = `놀이 <em>끝!</em>`; $('dStars').textContent = '🎉'; $('dMsg').textContent = `아인아, "${a.title}" 놀이를 끝까지 했어요!`;
+    $('dLevel').hidden = true; document.querySelector('#done .sum').hidden = true;
+    showEarn(r.points, '');
+    $('dNext').hidden = false; $('dNext').textContent = nu.done.size < nu.acts.length ? '다른 놀이 하기 ›' : '공부하기로 ›';
+    $('dNext').onclick = () => { $('done').hidden = true; document.querySelector('#done .sum').hidden = false; const n = nu.acts.findIndex((_, i) => !nu.done.has(i)); if (n < 0) return closeNuri(false); nu.sel = n; nu.step = 0; nu.t0 = Date.now(); renderNuri(true); };
+    $('dRetry').hidden = true;
+    $('done').hidden = false; say('놀이 끝! 정말 잘했어요!');
+  }
+  function closeNuri(fromPop) {
+    stopVoice(); nu = null; $('nuri').hidden = true; $('done').hidden = true; $('dRetry').hidden = false;
+    document.querySelector('#done .sum').hidden = false; $('app').hidden = false;
+    if (!fromPop && history.state?.nuri) history.back();
+    load();
+  }
+  $('nBack').onclick = () => closeNuri(false);
+  window.addEventListener('popstate', () => { if (!$('nuri').hidden) closeNuri(true); });
 
   // ── 공부 엔진 연결 확인 (집 PC가 꺼져 있으면 안내 팝업) ──
   let engineChecked = false;
@@ -284,8 +452,8 @@
     }
     $('gateTitle').textContent = '로그인하고 공부해요!'; $('gateText').textContent = '내 이름을 고르면 공부한 기록이 저장돼요';
     $('gateBtn').textContent = '로그인하기'; $('gateBtn').onclick = () => Auth.login();
-    if (Auth.user()) { $('gate').hidden = true; sel = null; st = null; load(); }
-    else { $('gate').hidden = false; if (!$('quiz').hidden) { q = null; $('quiz').hidden = true; $('app').hidden = false; } $('done').hidden = true; }
+    if (Auth.user()) { $('gate').hidden = true; sel = null; st = null; em = null; load(); }
+    else { $('gate').hidden = false; if (!$('quiz').hidden) { q = null; $('quiz').hidden = true; $('app').hidden = false; } if (!$('nuri').hidden) { nu = null; $('nuri').hidden = true; $('app').hidden = false; } $('done').hidden = true; $('engCard').hidden = true; em = null; }
   }
   $('gateBtn').onclick = () => Auth.login();
   document.addEventListener('wooah:auth', onAuth);

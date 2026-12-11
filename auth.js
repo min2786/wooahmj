@@ -137,4 +137,12 @@
   const fin = () => { ready = true; render(); };
   if (tok.get()) call('/api/me').then(r => { if (r.user && KIDS[r.user.id]) user = r.user.id; else if (r.status === 401) tok.set(null); fin(); });
   else fin();
+
+  // ── 휴대폰·태블릿: 약한 와이파이 대비(저장해 둔 화면), 인터넷이 끊기면 안내 ──
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const netBar = document.createElement('div');
+  netBar.className = 'netbar'; netBar.hidden = true; netBar.textContent = '📶 인터넷이 끊겼어요. 와이파이를 확인해 주세요. 다시 연결되면 이어서 할 수 있어요.';
+  document.body.append(netBar);
+  const net = () => { netBar.hidden = navigator.onLine !== false; };
+  addEventListener('online', net); addEventListener('offline', net); net();
 })();

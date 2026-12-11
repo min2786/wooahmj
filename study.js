@@ -118,7 +118,29 @@
   }
   function resume(s) { q = { ...s, t0: Date.now() }; q.idx = q.results.findIndex(x => x === null); if (q.idx < 0) q.idx = N - 1; q.tried = []; openQuiz(); }
 
+  // ── 휴대폰·태블릿: 문제 푸는 동안 화면 꺼짐 방지, 실수로 뒤로 밀었을 때 확인 ──
+  let wake = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !wake && 'wakeLock' in navigator && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+      if (!on && wake) { await wake.release(); wake = null; }
+    } catch (e) { wake = null; }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && (!$('quiz').hidden || !$('nuri').hidden)) keepAwake(true); });
+  function askLeave(text, onLeave) {
+    if (document.querySelector('.leavebg')) return;
+    const bg = document.createElement('div'); bg.className = 'modalbg open leavebg';
+    bg.innerHTML = `<div class="modal leave"><div class="lv-ic">🤔</div><h2>그만할까요?</h2><p>${text}</p><div class="lv-bt"><button class="stay">계속 할래요</button><button class="go">그만할래요</button></div></div>`;
+    document.body.append(bg);
+    bg.querySelector('.stay').onclick = () => bg.remove();
+    bg.querySelector('.go').onclick = () => { bg.remove(); onLeave(); };
+  }
+  // 맞춤 문제는 중간에 나가면 처음부터라서 확인, 연습 교재는 이어서 풀 수 있어서 바로 나감
+  const quizBusy = () => q && q.mode && q.results.some(r => r !== null) && q.results.some(r => r === null);
+  const nuriBusy = () => nu && nu.step > 0 && !nu.done.has(nu.sel);
+
   function openQuiz() {
+    keepAwake(true);
     const girl = Auth.user() === 'ain';
     $('helperImg').hidden = girl; $('helperGirl').hidden = !girl;
     $('app').hidden = true; $('quiz').hidden = false; window.scrollTo(0, 0);
@@ -129,6 +151,7 @@
     show();
   }
   function closeQuiz(fromPop) {
+    keepAwake(false);
     if (q) { saveSession(); q = null; }
     stopVoice();
     $('quiz').hidden = true; $('done').hidden = true; $('app').hidden = false;
@@ -225,8 +248,16 @@
   const sayQ = () => { if (!q) return; say(q.qs[q.idx].say); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
   $('qPic').onclick = sayQ;
   $('qPic').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sayQ(); } };
-  $('qBack').onclick = () => closeQuiz(false);
-  window.addEventListener('popstate', () => { if (!$('quiz').hidden) closeQuiz(true); });
+  $('qBack').onclick = () => quizBusy() ? askLeave('지금 그만하면 이 문제는 처음부터 다시 풀어야 해요.', () => closeQuiz(false)) : closeQuiz(false);
+  window.addEventListener('popstate', () => {
+    if ($('quiz').hidden) return;
+    if (quizBusy() && $('done').hidden) {   // 옆으로 밀어 뒤로 가기를 실수로 했을 수 있음
+      history.pushState({ quiz: true }, '');
+      askLeave('지금 그만하면 이 문제는 처음부터 다시 풀어야 해요.', () => closeQuiz(false));
+      return;
+    }
+    closeQuiz(true);
+  });
 
   async function finish() {
     const correct = q.results.filter(r => r === true).length;
@@ -385,7 +416,7 @@
   async function startNuri() {
     const r = await engStart('/api/engine/nuri/start', {}, $('nuriGo')); if (!r) return;
     nu = { set: r.set, acts: r.activities, sel: 0, step: 0, done: new Set(), x2: r.nuri_x2, t0: Date.now() };
-    $('app').hidden = true; $('nuri').hidden = false; window.scrollTo(0, 0);
+    $('app').hidden = true; $('nuri').hidden = false; window.scrollTo(0, 0); keepAwake(true);
     if (history.state?.nuri !== true) history.pushState({ nuri: true }, '');
     $('nPrize').textContent = `놀이 1개 = ⭐ ${Auth.fmt(r.nuri_x2)}P`;
     renderNuri(true);
@@ -421,13 +452,21 @@
     $('done').hidden = false; say('놀이 끝! 정말 잘했어요!');
   }
   function closeNuri(fromPop) {
-    stopVoice(); nu = null; $('nuri').hidden = true; $('done').hidden = true; $('dRetry').hidden = false;
+    keepAwake(false); stopVoice(); nu = null; $('nuri').hidden = true; $('done').hidden = true; $('dRetry').hidden = false;
     document.querySelector('#done .sum').hidden = false; $('app').hidden = false;
     if (!fromPop && history.state?.nuri) history.back();
     load();
   }
-  $('nBack').onclick = () => closeNuri(false);
-  window.addEventListener('popstate', () => { if (!$('nuri').hidden) closeNuri(true); });
+  $('nBack').onclick = () => nuriBusy() ? askLeave('놀이를 끝까지 하면 포인트를 받아요. 그래도 그만할까요?', () => closeNuri(false)) : closeNuri(false);
+  window.addEventListener('popstate', () => {
+    if ($('nuri').hidden) return;
+    if (nuriBusy() && $('done').hidden) {
+      history.pushState({ nuri: true }, '');
+      askLeave('놀이를 끝까지 하면 포인트를 받아요. 그래도 그만할까요?', () => closeNuri(false));
+      return;
+    }
+    closeNuri(true);
+  });
 
   // ── 공부 엔진 연결 확인 (집 PC가 꺼져 있으면 안내 팝업) ──
   let engineChecked = false;

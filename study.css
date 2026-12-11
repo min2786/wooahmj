@@ -41,7 +41,7 @@
 .unit.u-lock{opacity:.55;cursor:not-allowed}.unit.u-lock .num{background:#cdb3a6}
 .ok{color:#5b9e2c}.go-s{color:#e85e3f}
 /* 문제 풀기 */
-.quiz{display:grid;grid-template-columns:1fr 300px;gap:14px}
+.quiz{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
 .qtop{display:flex;align-items:center;gap:14px;margin-bottom:14px}.qtop .back{border:1px solid #f0cdbb;background:#fffdf8;border-radius:18px;padding:8px 14px;font:15px Jua;color:#56280f;cursor:pointer}
 .qtop .title{font:22px Jua;color:#56280f}.qtop .qprog{margin-left:auto;display:flex;align-items:center;gap:10px;font:16px Jua;color:#56280f}
 .qdots{display:flex;gap:6px}.qdots i{width:22px;height:9px;border-radius:9px;background:#ede4dc}.qdots i.ok{background:#7ab52b}.qdots i.no{background:#ff8266}.qdots i.cur{background:#ffbd25}
@@ -50,7 +50,7 @@
 .qcard h2{font:32px Jua;color:#56280f;margin:14px 0 16px;word-break:keep-all}
 .qpic{min-width:230px;max-width:640px;min-height:200px;display:inline-grid;place-items:center;padding:16px 24px;margin:0 auto 20px;border-radius:24px;background:#fff1e7;border:3px solid #fde7db;line-height:1.25;word-break:keep-all}
 .qpic.emoji{font-size:64px}.qpic.emoji.long{font-size:44px}.qpic.big{font:72px Jua;color:#56280f}.qpic.text{font:36px Jua;color:#56280f;max-width:520px}
-.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;max-width:760px;margin:auto}.choices.two{grid-template-columns:repeat(2,1fr);max-width:400px}
+.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:760px;margin:auto}.choices.two{grid-template-columns:repeat(2,1fr);max-width:400px}
 .choice{min-height:84px;border:2px solid #f0cdbb;background:#fffdf8;border-radius:22px;font:34px Jua;color:#56280f;box-shadow:0 3px 8px #64483315;position:relative;cursor:pointer;transition:.12s;padding:6px}
 .choice:hover:not(:disabled){border-color:#ff9b80;transform:translateY(-2px)}
 .choice.right{border-color:#7ab52b;background:#f1f9e6;color:#3f7d17}.choice.right:after{content:'✓';position:absolute;right:-8px;top:-10px;width:32px;height:32px;border-radius:50%;background:#7ab52b;color:#fff;font:20px Jua;display:grid;place-items:center}
@@ -76,7 +76,7 @@
 .gatecard h2{font:26px Jua;color:#56280f;margin:12px 0 4px}.gatecard p{margin:0 0 16px;font-size:14px;color:#8b4d37}
 .gatecard button{width:100%;border:0;border-radius:22px;background:linear-gradient(90deg,#ab79d1,#8049b1);color:#fff;padding:13px;font:17px Jua;cursor:pointer}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-@media(max-width:1100px) and (min-width:761px){.shero h1{font-size:32px}.shero .art{left:46%;width:30%}.week{width:26%;padding:10px}.units{grid-template-columns:repeat(3,1fr)}.quiz{grid-template-columns:1fr 240px}.qpic.emoji{font-size:52px}}
+@media(max-width:1100px) and (min-width:761px){.shero h1{font-size:32px}.shero .art{left:46%;width:30%}.week{width:26%;padding:10px}.units{grid-template-columns:repeat(3,1fr)}.quiz{grid-template-columns:minmax(0,1fr) 230px}.qpic.emoji{font-size:52px}}
 @media(max-width:760px){.sp{padding:12px 10px}.shero{height:auto;padding-bottom:12px}.shero .tx{position:relative;left:auto;top:auto;width:auto;padding:18px 18px 0}.shero h1{font-size:30px}.shero p{font-size:14px}.shero .art{display:none}.week{position:relative;inset:auto;width:auto;margin:14px 12px 0}
 .row2{grid-template-columns:1fr}.subjects{grid-template-columns:1fr 1fr}.units{grid-template-columns:1fr 1fr}.quiz{grid-template-columns:1fr}.choices{grid-template-columns:1fr 1fr}.qtop{flex-wrap:wrap}.qtop .qprog{margin-left:0}
 .qcard{padding:18px 14px}.qcard h2{font-size:24px}.qpic{min-width:0;width:100%;min-height:150px}.qpic.emoji{font-size:48px}.qpic.emoji.long{font-size:34px}.qpic.big{font-size:56px}.qpic.text{font-size:26px}.choice{font-size:28px;min-height:72px}.feedback{font-size:16px}.helper img{width:96px;height:86px}}
@@ -215,3 +215,9 @@
   .enginfo{display:block;text-align:center}}
 .qpic .qimg{display:block;max-width:100%;max-height:260px;margin:0 auto 12px;border-radius:16px;object-fit:contain}
 .qpic .qtxt{display:block}
+/* 손가락으로 누르기 쉽게: 작은 🔊 버튼도 누르는 범위는 44px 이상 */
+.choice .csay::after{content:'';position:absolute;inset:-7px}
+.modal.leave{width:min(380px,92vw);text-align:center}.leave .lv-ic{font-size:44px}.leave h2{margin:4px 0 6px}.leave p{font-size:16px;color:#6b4a3b;margin:0 0 16px;word-break:keep-all}
+.leave .lv-bt{display:grid;grid-template-columns:1fr 1fr;gap:10px}.leave .lv-bt button{border:0;border-radius:20px;padding:14px;font:18px Jua;cursor:pointer;min-height:52px}
+.leave .stay{background:linear-gradient(90deg,#ff8a6b,#e85e3f);color:#fff}.leave .go{background:#f3ebe4;color:#6b4a3b}
+@media(min-width:761px) and (max-width:900px){.choice .ctx{padding:0 18px}.choice{font-size:30px}}

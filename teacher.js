@@ -92,7 +92,7 @@
   // ── 학습 리포트 ──
   const ERR = { counting_off_by_one: '하나 차이로 틀림 (세기 실수)', regrouping_place_value: '받아올림·받아내림 자리 실수', subtracted_smaller_from_larger_digit: '자리마다 큰 수에서 작은 수를 뺌',
     operation_confusion: '더하기·빼기를 바꿔서 계산', skip_count_off_by_one_group: '묶어 세기에서 한 묶음 차이', not_a_number: '숫자가 아닌 답', other: '그 밖의 실수' };
-  const BOOKNM = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력', 'e-math': '맞춤 수학', 'e-kor': '맞춤 국어' };
+  const BOOKNM = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력', 'e-math': '맞춤 수학', 'e-kor': '맞춤 국어', 'e-eng': '영어 놀이' };
   const TOPIC = { addition: '덧셈', subtraction: '뺄셈' };
   let rep = null, repSeq = 0;
   async function loadReport() {
@@ -130,7 +130,9 @@
       right = `<section class="card"><h3>📚 연습 교재</h3>${Object.entries(B).map(([b, n]) => { const done = R.books.filter(x => x.book === b && x.stars >= 1).length, st = R.books.filter(x => x.book === b).reduce((a, x) => a + x.stars, 0);
         return `<div class="korrow"><b>${n}</b><span>${done}/5단원</span><div class="bar"><i style="width:${done * 20}%"></i></div></div><div class="bstars">${'★'.repeat(st)}<span>${'★'.repeat(15 - st)}</span></div>`; }).join('')}${week}</section>`;
     }
-    $('report').innerHTML = stats + `<div class="g2">${left}${right}</div><section class="card" style="margin-top:14px">${recent}</section>`;
+    const eng = `<section class="card" style="margin-top:14px"><h3>🔤 영어 놀이 <small class="logsub">정식 교과(3학년) 전 듣기·그림 놀이</small></h3>${(R.eng || []).length ? R.eng.sort((a, b) => b.sets - a.sets).map(k => { const p = k.total ? Math.round(k.correct / k.total * 100) : 0;
+      return `<div class="korrow"><b>${esc(k.title)}</b><span>${k.sets}번</span><div class="bar" title="처음에 맞힌 비율 ${p}%"><i style="width:${p}%"></i></div></div>`; }).join('') : '<p class="tnone">아직 영어 놀이 기록이 없어요</p>'}</section>`;
+    $('report').innerHTML = stats + `<div class="g2">${left}${right}</div>${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
     $('report').querySelectorAll('.nrow').forEach(row => {
       const btn = row.querySelector('button'), ta = row.querySelector('textarea');
       btn.onclick = async () => {

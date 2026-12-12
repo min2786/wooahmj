@@ -167,18 +167,19 @@
     if (it.img) pic.innerHTML = `<img class="qimg" src="${esc(it.img)}" alt="">${it.pic ? `<span class="qtxt">${esc(it.pic)}</span>` : ''}`; else pic.textContent = it.pic;
     pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '');
     pic.style.fontSize = ''; fitPic(pic);
-    $('qChoices').className = 'choices' + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
+    $('qChoices').className = 'choices' + (it.choices.length && it.choices.every(c => !/[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c)) ? ' emo' : '') + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
     $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
     if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
     $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = e => {
-      if (e.target.closest('.csay')) { e.stopPropagation(); const c = it.choices[+b.dataset.i]; say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
+      if (e.target.closest('.csay')) { e.stopPropagation(); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
       answer(b);
     });
-    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : '천천히 읽고 골라 보세요!';
+    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.lang === 'en' ? '🔊를 눌러 영어를 들어 봐요!<br>보기 🔊로 하나씩 들어 볼 수도 있어요' : '천천히 읽고 골라 보세요!';
     q.tried = [];
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
-    prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
+    if (it.lang === 'en') { prefetch([it.say, ...(it.clang === 'en' ? it.choices : [])], 'en'); }
+    else prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
   const VOW = { 'ㅏ': '아', 'ㅐ': '애', 'ㅑ': '야', 'ㅒ': '얘', 'ㅓ': '어', 'ㅔ': '에', 'ㅕ': '여', 'ㅖ': '예', 'ㅗ': '오', 'ㅘ': '와', 'ㅙ': '왜', 'ㅚ': '외', 'ㅛ': '요', 'ㅜ': '우', 'ㅝ': '워', 'ㅞ': '웨', 'ㅟ': '위', 'ㅠ': '유', 'ㅡ': '으', 'ㅢ': '의', 'ㅣ': '이' };
@@ -215,6 +216,8 @@
       if (r.status === 503) { window.WooahEngineDown(); return; }
       if (r.error) { $('qHelp').textContent = '잠깐 문제가 생겼어요. 다시 눌러 주세요'; return; }
       right = r.is_correct;
+      if (right && r.meaning) it.meaning = r.meaning;
+      if (right && r.after) it.after = r.after;
       if (r.first && r.level?.decision === 'promote') q.levelUp = r.level;
       if (!right && r.first) it.hint = [r.hint_ko, r.strategy_hint?.hint_ko && `${r.strategy_hint.representation ? '[' + r.strategy_hint.representation + '] ' : ''}${r.strategy_hint.hint_ko}`].filter(Boolean).join('\n') || it.hint;
     } else right = pickv === it.answer;
@@ -225,8 +228,9 @@
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback';
       $('qFeedText').textContent = q.missed[q.idx] ? '👏 맞았어요! 다시 도전해서 해냈어요' : '🎉 정답이에요! 정말 잘했어요';
       if (it.follow) $('qHelp').innerHTML = `🗣️ <b>말해 볼까요?</b><br>${esc(it.follow)}`;
+      if (it.meaning) $('qHelp').innerHTML = `🔤 <b>${esc(it.meaning)}</b>`;
       $('qNext').textContent = q.idx === q.qs.length - 1 ? '결과 보기　›' : '다음 문제　›';
-      say(q.missed[q.idx] ? '맞았어요!' : '정답이에요!');
+      if (it.lang === 'en') say(it.after || it.say, 'en'); else say(q.missed[q.idx] ? '맞았어요!' : '정답이에요!');
       saveSession(); dots(); score(); $('qNext').focus();
     } else {
       q.missed[q.idx] = true;
@@ -245,7 +249,7 @@
   $('qHint').onclick = () => { if (q.mode) q.hinted[q.idx] = true; $('qHelp').innerText = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
   $('qSay').onclick = () => say(q.qs[q.idx].say);
   // 문제 그림(색 사각형) 전체를 눌러도 문제를 읽어 줌
-  const sayQ = () => { if (!q) return; say(q.qs[q.idx].say); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
+  const sayQ = () => { if (!q) return; say(q.qs[q.idx].say, q.qs[q.idx].lang); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
   $('qPic').onclick = sayQ;
   $('qPic').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sayQ(); } };
   $('qBack').onclick = () => quizBusy() ? askLeave('지금 그만하면 이 문제는 처음부터 다시 풀어야 해요.', () => closeQuiz(false)) : closeQuiz(false);
@@ -317,7 +321,8 @@
     if (em.off) { b.innerHTML = offHtml(); $('engRe').onclick = () => { b.innerHTML = '<p class="eload">확인하는 중…</p>'; loadEngine(); checkEngine(true); }; return; }
     if (em.kind === 'nuri') {
       b.innerHTML = `<div class="nurigo"><img src="/img/creative.png" alt=""><div><b>엄마·아빠랑 하는 오늘의 놀이</b><p>놀이를 하나 끝까지 하면 <em>⭐ ${Auth.fmt(em.nuri_x2)}P</em>를 받아요${em.today_done ? ` · 오늘 ${em.today_done}개 했어요` : ''}</p></div><button class="egbtn" id="nuriGo">🎈 놀이 받기</button></div>`;
-      $('nuriGo').onclick = startNuri; return;
+      b.insertAdjacentHTML('beforeend', engSection(true));
+      $('nuriGo').onclick = startNuri; bindEng(b); return;
     }
     // 인우: 수학(위) · 국어(아래) 두 칸
     const lv = em.levels || {}, N = em.ladder.length;
@@ -336,9 +341,25 @@
       <section class="subjc"><div class="shead"><img src="/img/math.png" alt=""><div><h4><em class="m">수학</em> 계산 연습</h4><p>10문제씩 · 잘하면 다음 단계로 올라가요</p></div></div>
       <div class="mtiles">${Object.keys(TILE).map(tile).join('')}</div></section>
       <section class="subjc"><div class="shead"><img src="/img/kor.png" alt=""><div><h4><em class="k">국어</em> 주제 고르기</h4><p>주제 하나에 5문제 · <span class="speak">말해 보기</span>는 소리 내어 답해요</p></div></div>
-      <div class="kcols">${GROUPS.map(([g, c, re]) => `<div class="kgroup"><h5><span style="background:${c}"></span>${g}</h5>${em.kor.filter(k => re.test(k.key)).map(kt).join('')}</div>`).join('')}</div></section>`;
+      <div class="kcols">${GROUPS.map(([g, c, re]) => `<div class="kgroup"><h5><span style="background:${c}"></span>${g}</h5>${em.kor.filter(k => re.test(k.key)).map(kt).join('')}</div>`).join('')}</div></section>
+      ${engSection(false)}`;
+    bindEng(b);
     b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => startMath(x.dataset.t, x));
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => startKor(x.dataset.k, x));
+  }
+  // 영어 놀이 칸 (두 아이 공통)
+  function engSection(small) {
+    if (!em.eng) return '';
+    return `<section class="subjc engsec${small ? ' insmall' : ''}"><div class="shead"><span class="engic">🔤</span><div><h4><em class="e">영어</em> 놀이</h4><p>듣고 그림·글자를 골라요 · 8문제 · 맞히면 뜻도 알려 줘요</p></div></div>
+      <div class="engunits">${em.eng.map(x => `<button class="kt eu" data-eu="${esc(x.unit)}"><i class="e">${esc(x.icon)}</i><span class="kn">${esc(x.title)}</span>${x.done ? `<span class="d">✓ ${x.done}번</span>` : ''}</button>`).join('')}</div></section>`;
+  }
+  function bindEng(b) { b.querySelectorAll('[data-eu]').forEach(x => x.onclick = () => startEng(x.dataset.eu, x)); }
+  const EMOJI_ONLY = s => !/[A-Za-z0-9가-힣]/.test(s);
+  async function startEng(unit, btn) {
+    const r = await engStart('/api/engine/eng/start', { unit }, btn); if (!r) return;
+    engQuiz('eng', r.set, `영어 놀이 · ${r.title}`, r.items.map(x => ({
+      prompt: x.prompt, pic: x.show === '🔊' ? '🔊 눌러서 들어요' : x.show, picKind: x.show === '🔊' ? 'listen' : EMOJI_ONLY(x.show) ? 'emoji' : 'big',
+      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, hint: x.speak ? '🔊를 눌러 다시 들어 볼까요?' : '그림을 다시 보고 골라 봐요' })), { unit });
   }
   async function engStart(path, body, btn) {
     if (emBusy) return null; emBusy = true;
@@ -396,6 +417,7 @@
     $('dNext').hidden = false; $('dNext').textContent = '한 번 더 풀기 ›';
     $('dNext').onclick = () => { $('done').hidden = true; const fake = document.createElement('button'); done.mode === 'math' ? startMath(done.topic, fake) : startKor(done.set && done.korKey, fake); };
     $('dRetry').textContent = '공부하기로'; $('dRetry').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); };
+    if (done.mode === 'eng') { $('dNext').onclick = () => { $('done').hidden = true; startEng(done.unit, document.createElement('button')); }; }
     if (done.mode === 'kor') { $('dNext').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); }; $('dNext').textContent = '다른 주제 고르기 ›'; $('dRetry').hidden = true; }
     q = null; say(r.stars >= 1 ? '다 풀었어요! 잘했어요!' : '다시 도전해 볼까요?');
     loadEngine();
@@ -488,7 +510,8 @@
 
   // ── 음성: 집 PC 엔진 목소리(MeloTTS) → 엔진이 꺼졌을 때만 브라우저 음성 ──
   // 휴대폰·태블릿은 누른 순간이 지나면 소리를 막으므로, 같은 재생기 하나를 처음 누를 때 열어 두고 계속 씀
-  let voiceOk = 'speechSynthesis' in window, engineOffUntil = 0, seq = 0;
+  let voiceOk = 'speechSynthesis' in window, seq = 0;
+  const offUntil = { ko: 0, en: 0 };   // 목소리별로: 영어 목소리가 아직 준비 중이어도 한국어는 엔진으로
   const player = new Audio(); player.preload = 'auto';
   const SILENT = (() => { const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
     w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
@@ -499,28 +522,29 @@
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlock, { capture: true, passive: true }));
   const clips = new Map();   // 문장 → 음성 주소(Promise), 같은 문장은 한 번만 받음
   function stopVoice() { seq++; try { speechSynthesis.cancel(); } catch (e) {} try { player.pause(); } catch (e) {} }
-  function browserSay(text) {
+  function browserSay(text, lang = 'ko') {
     if (!voiceOk) return;
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) { voiceOk = false; }
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'en' ? 'en-US' : 'ko-KR'; u.rate = lang === 'en' ? 0.8 : 0.9; speechSynthesis.speak(u); } catch (e) { voiceOk = false; }
   }
-  function engineClip(text) {
-    if (clips.has(text)) return clips.get(text);
+  function engineClip(text, lang = 'ko') {
+    const ck = lang + '|' + text;
+    if (clips.has(ck)) return clips.get(ck);
     const p = (async () => {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 30000);
       try {
-        const r = await Auth.raw('/api/tts', { method: 'POST', body: JSON.stringify({ text }), signal: ctrl.signal });
-        if (!r.ok) { if (r.status === 503) engineOffUntil = Date.now() + 60000; return null; }   // 꺼졌으면 1분 뒤 다시 시도
+        const r = await Auth.raw('/api/tts', { method: 'POST', body: JSON.stringify(lang === 'en' ? { text, voice: 'en' } : { text }), signal: ctrl.signal });
+        if (!r.ok) { if (r.status === 503) offUntil[lang] = Date.now() + 60000; return null; }   // 꺼졌으면 1분 뒤 다시 시도
         return URL.createObjectURL(await r.blob());
       } catch (e) { return null; } finally { clearTimeout(t); }
     })();
-    clips.set(text, p); p.then(u => { if (!u) clips.delete(text); });
+    clips.set(ck, p); p.then(u => { if (!u) clips.delete(ck); });
     return p;
   }
   // 문제가 뜨면 문제·보기 음성을 미리 받아 둠 (자동 재생은 안 함)
   let preQ = Promise.resolve();
-  function prefetch(texts) {
-    if (Date.now() < engineOffUntil) return;
-    texts.filter(Boolean).forEach(t => { preQ = preQ.then(() => Date.now() < engineOffUntil ? null : engineClip(t)); });
+  function prefetch(texts, lang = 'ko') {
+    if (Date.now() < offUntil[lang]) return;
+    texts.filter(Boolean).forEach(t => { preQ = preQ.then(() => Date.now() < offUntil[lang] ? null : engineClip(t, lang)); });
   }
   // 숫자를 우리말로 바꿔 읽기: 76 → 칠십육, 5개 → 다섯 개, 76 + 3 = ? → 칠십육 더하기 삼은?
   const SINO = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
@@ -545,16 +569,16 @@
       .replace(/([가-힣])〓/g, (m, ch) => ch + ((ch.charCodeAt(0) - 0xac00) % 28 ? '은' : '는')).replace(/〓/g, '')
       .replace(/\s+/g, ' ').trim();
   }
-  async function say(text) {
+  async function say(text, lang = 'ko') {
     if (!text) return;
-    text = speakText(text);
+    if (lang !== 'en') text = speakText(text);
     stopVoice(); const my = seq; unlock();
-    if (Date.now() >= engineOffUntil) {
-      const url = await engineClip(text);
+    if (Date.now() >= offUntil[lang]) {
+      const url = await engineClip(text, lang);
       if (my !== seq) return;                       // 그 사이 다른 문장을 읽기 시작함
-      if (url) { player.src = url; player.play().catch(e => { if (my === seq && e?.name !== 'AbortError') browserSay(text); }); return; }   // 다른 문장으로 넘어가며 멈춘 건 무시
+      if (url) { player.src = url; player.play().catch(e => { if (my === seq && e?.name !== 'AbortError') browserSay(text, lang); }); return; }   // 다른 문장으로 넘어가며 멈춘 건 무시
     }
-    if (my === seq) browserSay(text);
+    if (my === seq) browserSay(text, lang);
   }
 
 

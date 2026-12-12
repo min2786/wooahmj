@@ -221,3 +221,13 @@
 .leave .lv-bt{display:grid;grid-template-columns:1fr 1fr;gap:10px}.leave .lv-bt button{border:0;border-radius:20px;padding:14px;font:18px Jua;cursor:pointer;min-height:52px}
 .leave .stay{background:linear-gradient(90deg,#ff8a6b,#e85e3f);color:#fff}.leave .go{background:#f3ebe4;color:#6b4a3b}
 @media(min-width:761px) and (max-width:900px){.choice .ctx{padding:0 18px}.choice{font-size:30px}}
+/* 영어 놀이 */
+.engsec .engic{width:74px;height:62px;display:grid;place-items:center;font-size:44px;background:#e3f0ff;border-radius:18px;flex:0 0 74px}
+.shead h4 .e{color:#3a7bd5}
+.engunits{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.engsec.insmall{margin:16px 0 0;box-shadow:none}
+.qpic.listen{font:34px Jua;color:#3a7bd5;background:#eef5ff;border-color:#bcd6f7;cursor:pointer}
+.qpic.listen::after{display:none}
+@media(min-width:761px) and (max-width:1200px){.engunits{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){.engunits{grid-template-columns:1fr 1fr}.engsec .engic{width:60px;height:52px;flex-basis:60px;font-size:34px}}
+.choices.emo .choice{font-size:56px;line-height:1.1}@media(max-width:760px){.choices.emo .choice{font-size:46px}}

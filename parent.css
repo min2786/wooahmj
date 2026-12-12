@@ -23,3 +23,4 @@
 .nnote{display:flex;gap:8px;align-items:stretch}.nnote textarea{flex:1;border:1px solid #f0cdbb;border-radius:12px;padding:8px 10px;font:14px 'Gowun Dodum';resize:vertical;background:#fff}
 .nnote .savebtn{flex:0 0 auto}
 @media(max-width:760px){.nnote{flex-direction:column}}
+.rule .nb{font-weight:400;background:#f4ac32;color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-left:4px}

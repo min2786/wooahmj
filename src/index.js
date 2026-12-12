@@ -190,7 +190,7 @@ const KST_MIDNIGHT = () => Math.floor((Date.parse(kstDay() + 'T00:00:00Z') - 9 *
 async function pointRules(env) {
   const { results } = await env.DB.prepare('SELECT key, value FROM point_rules').all();
   const r = Object.fromEntries(results.map(x => [x.key, x.value]));
-  return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2 };
+  return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2, free_min: r.free_min ?? 10 };
 }
 async function pointSummary(env, uid) {
   const row = await env.DB.prepare(`SELECT
@@ -353,11 +353,11 @@ async function pointsApi(req, env, path, u, ctx) {
     return r.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
   }
   if (path === '/api/parent/rules' && m === 'PUT') {
-    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20 }, stmts = [];
+    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20, free_min: 60 }, low = { free_min: 5 }, stmts = [];
     for (const [k, max] of Object.entries(lim)) {
       if (b[k] === undefined) continue;
       const v = Number(b[k]);
-      if (!Number.isInteger(v) || v < 0 || v > max) return json({ error: 'bad_request', field: k }, 400);
+      if (!Number.isInteger(v) || v < (low[k] ?? 0) || v > max) return json({ error: 'bad_request', field: k }, 400);
       stmts.push(env.DB.prepare('INSERT INTO point_rules (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v));
     }
     if (!stmts.length) return json({ error: 'bad_request' }, 400);

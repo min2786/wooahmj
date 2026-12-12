@@ -40,7 +40,7 @@
       card.querySelectorAll('[data-a]').forEach(b => b.onclick = () => adjust(k, +b.dataset.a, card));
     });
     const R = data.rules;
-    $('rUnit').value = R.unit_x2 / 2; $('rCap').value = R.daily_cap_x2 / 2; $('rGame').value = R.game_x2 / 2;
+    $('rUnit').value = R.unit_x2 / 2; $('rCap').value = R.daily_cap_x2 / 2; $('rGame').value = R.game_x2 / 2; $('rFree').value = R.free_min ?? 10;
     $('logBody').innerHTML = data.log.map(l => {
       const src = l.kind === 'parent' ? 'parent' : l.source, label = l.kind === 'parent' ? '보호자' : SRC[l.source] || l.source;
       return `<tr><td>${when(l.created_at)}</td><td>${esc(l.name)}</td><td>${esc(l.reason || '')}</td><td><span class="src ${src}">${label}</span></td>
@@ -62,6 +62,9 @@
     const half = v => Math.round(parseFloat(v) * 2), m = $('rMsg');
     const body = { unit_x2: half($('rUnit').value), daily_cap_x2: half($('rCap').value), game_x2: half($('rGame').value) };
     if (Object.values(body).some(v => !Number.isFinite(v) || v < 0)) { m.className = 'msg'; m.textContent = '0 이상의 숫자를 0.5 단위로 넣어 주세요'; return; }
+    const fm = Number($('rFree').value);
+    if (!Number.isInteger(fm) || fm < 5 || fm > 60) { m.className = 'msg'; m.textContent = '꾸미기 시간은 5분에서 60분 사이로 넣어 주세요'; return; }
+    body.free_min = fm;
     const r = await Auth.call('/api/parent/rules', { method: 'PUT', body });
     if (r.status === 401) return Auth.expired();
     m.className = r.ok ? 'msg ok' : 'msg'; m.textContent = r.ok ? '규칙을 저장했어요. 게임장에도 바로 적용돼요' : '저장하지 못했어요 (범위를 확인해 주세요)';

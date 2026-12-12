@@ -11,7 +11,8 @@
 <section class="card" style="margin-bottom:14px"><h3>⚙️ 포인트 규칙</h3>
 <div class="rules"><label class="rule"><small>단원을 마치면 (별 1개 이상, 같은 단원은 하루 한 번)</small><div><input id="rUnit" type="number" min="0" max="10" step="0.5"><span>P 적립</span></div></label>
 <label class="rule"><small>하루 공부 적립 한도</small><div><input id="rCap" type="number" min="0" max="100" step="0.5"><span>P 까지</span></div></label>
-<label class="rule"><small>게임 1판 (최씨네 게임장)</small><div><input id="rGame" type="number" min="0" max="10" step="0.5"><span>P 사용</span></div></label></div>
+<label class="rule"><small>게임 1판 (시작·다시 하기·다음 단계마다)</small><div><input id="rGame" type="number" min="0" max="10" step="0.5"><span>P 사용</span></div></label>
+<label class="rule"><small>꾸미기 공방처럼 끝없는 게임 <b class="nb">새로</b></small><div><input id="rFree" type="number" min="5" max="60" step="5"><span>분마다 게임 1판 포인트</span></div></label></div>
 <div class="rulebar"><p class="lockn">보호자가 직접 준 포인트는 하루 한도에 포함되지 않아요.</p><button class="savebtn rsave" id="rSave">규칙 저장</button></div><div class="msg" id="rMsg"></div></section>
 <section class="card"><h3>📒 포인트 기록 <small class="logsub">최근 80개</small></h3><div class="logwrap"><table class="log"><thead><tr><th>언제</th><th>누가</th><th>내용</th><th>어디서</th><th class="r">변동</th><th class="r">잔액</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
 </div>

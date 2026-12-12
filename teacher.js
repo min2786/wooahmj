@@ -100,7 +100,7 @@
   // ── 학습 리포트 ──
   const ERR = { counting_off_by_one: '하나 차이로 틀림 (세기 실수)', regrouping_place_value: '받아올림·받아내림 자리 실수', subtracted_smaller_from_larger_digit: '자리마다 큰 수에서 작은 수를 뺌',
     operation_confusion: '더하기·빼기를 바꿔서 계산', skip_count_off_by_one_group: '묶어 세기에서 한 묶음 차이', not_a_number: '숫자가 아닌 답', other: '그 밖의 실수' };
-  const BOOKNM = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력', 'e-math': '맞춤 수학', 'e-kor': '맞춤 국어', 'e-eng': '영어 놀이' };
+  const BOOKNM = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력', 'e-math': '맞춤 수학', 'e-kor': '맞춤 국어', 'e-eng': '영어 놀이', 'e-dict': '받아쓰기', 'e-life': '생활 수학', 'e-wise': '슬기로운 생활', 'e-story': '이야기 듣기' };
   const TOPIC = { addition: '덧셈', subtraction: '뺄셈', multiplication: '곱셈구구' };
   let rep = null, repSeq = 0;
   async function loadReport() {
@@ -140,9 +140,17 @@
       right = `<section class="card"><h3>📚 연습 교재</h3>${Object.entries(B).map(([b, n]) => { const done = R.books.filter(x => x.book === b && x.stars >= 1).length, st = R.books.filter(x => x.book === b).reduce((a, x) => a + x.stars, 0);
         return `<div class="korrow"><b>${n}</b><span>${done}/5단원</span><div class="bar"><i style="width:${done * 20}%"></i></div></div><div class="bstars">${'★'.repeat(st)}<span>${'★'.repeat(15 - st)}</span></div>`; }).join('')}${week}</section>`;
     }
+    const D = R.dict;
+    const dictCard = kid !== 'inwoo' ? '' : `<section class="card dictcard" style="margin-top:14px"><h3>✏️ 받아쓰기 <small class="logsub">${D ? `지금 ${D.level}급${D.level_title !== D.level + '급' ? ' · ' + esc(D.level_title) : ''} · 어절 ${D.words_checked}개 체크${D.accuracy != null ? ` · 맞힌 비율 ${Math.round(D.accuracy * 100)}%` : ''}${D.week_accuracy != null ? ` · 이번 주 ${Math.round(D.week_accuracy * 100)}%` : ''}` : '집 컴퓨터가 켜져 있을 때 보여요'}</small></h3>
+      ${!D ? '' : `<h4 class="th4">틀리는 이유</h4>${D.rules.length ? `<div class="dbars">${D.rules.filter(r => r.rule !== 'plain' || r.attempts).slice(0, 8).map(r => { const w = Math.round((r.wrong_rate || 0) * 100); return `<div><b>${esc(r.name)}</b><i><u class="${w >= 50 ? 'r' : w >= 25 ? 'y' : 'g'}" style="width:${w}%"></u></i><em>틀림 ${w}% · ${r.attempts}번</em></div>`; }).join('')}</div>` : '<p class="tnone">아직 체크한 받아쓰기가 없어요</p>'}
+      ${D.weak_words.length ? `<div class="skl"><em class="r">자주 틀림</em>${D.weak_words.map(w => `<span class="skt">${esc(w.label)}<small>${w.correct}/${w.attempts}</small></span>`).join('')}</div>` : ''}
+      <h4 class="th4">학교 급수표 넣기 <small class="logsub">사진은 채팅으로 Claude에게 보내면 대신 넣어 드려요 · 한 줄에 한 문장</small></h4>
+      <div class="dlist"><label>급 <input id="dLv" type="number" min="1" max="30" value="${D.level}"></label><textarea id="dTxt" rows="5" placeholder="1. 학교에 갑니다.&#10;2. 친구와 놀아요."></textarea>
+      <div class="dlbtns"><button class="savebtn" id="dSave">이 급 문장 저장</button><button class="savebtn alt" id="dSetLv">이 급부터 연습하게 하기</button></div>
+      <div class="glv">${D.levels.map(l => `<span class="${l.level < D.level ? 'on' : l.level === D.level ? 'cur' : ''}">${l.level}급${l.source === 'school' ? ' 🏫' : ''}</span>`).join('')}</div><p class="tnone">🏫 = 학교 급수표 · 없으면 엔진이 만든 문장으로 연습해요</p></div>`}</section>`;
     const eng = `<section class="card" style="margin-top:14px"><h3>🔤 영어 놀이 <small class="logsub">정식 교과(3학년) 전 듣기·그림 놀이</small></h3>${(R.eng || []).length ? R.eng.sort((a, b) => b.sets - a.sets).map(k => { const p = k.total ? Math.round(k.correct / k.total * 100) : 0;
       return `<div class="korrow"><b>${esc(k.title)}</b><span>${k.sets}번</span><div class="bar" title="처음에 맞힌 비율 ${p}%"><i style="width:${p}%"></i></div></div>`; }).join('') : '<p class="tnone">아직 영어 놀이 기록이 없어요</p>'}</section>`;
-    const SK = R.skills, order = ['en', 'ko', 'book', 'nuri'];
+    const SK = R.skills, order = ['dict', 'ko', 'en', 'life', 'wise', 'story', 'book', 'nuri'];
     const chip = (t, n, c) => `<span class="skc ${c}">${t} <b>${n}</b></span>`;
     const pick = l => l.slice(0, 6).map(x => `<span class="skt">${esc(x.label)}<small>${x.recent_correct}/${x.recent_total}</small></span>`).join('');
     const subj = s => s.subject === 'nuri'
@@ -156,7 +164,14 @@
       SK == null ? '<p class="tnone">🖥️ 집 컴퓨터가 꺼져 있어서 불러오지 못했어요</p>'
       : !Object.keys(SK).length ? '<p class="tnone">아직 기록이 쌓이는 중이에요. 영어·국어·교재 문제를 풀면 여기에 나타나요.</p>'
       : order.filter(k => SK[k]).map(k => subj(SK[k])).join('')}</section>`;
-    $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${dictCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    const dSave = async (extra) => {
+      const lv = Number($('dLv').value), r = await Auth.call('/api/parent/dictation', { method: 'PUT', body: { level: lv, text: $('dTxt').value, ...extra } });
+      if (r.status === 401) return Auth.expired();
+      if (!r.ok) { toast(r.status === 503 ? '집 컴퓨터가 꺼져 있어서 저장하지 못했어요' : r.error === 'empty' ? '문장을 한 줄에 하나씩 넣어 주세요' : '저장하지 못했어요'); return; }
+      toast(extra.set_level ? `${lv}급부터 연습해요` : `${lv}급 문장 ${r.sentences?.length || ''}개를 저장했어요`); loadReport();
+    };
+    if ($('dSave')) { $('dSave').onclick = () => dSave({}); $('dSetLv').onclick = () => dSave({ set_level: true }); }
     $('report').querySelectorAll('[data-adv]').forEach(b => b.onclick = async () => {
       b.disabled = true; const r = await Auth.call('/api/parent/advance', { method: 'POST', body: { user: kid, advance: +b.dataset.adv } }); b.disabled = false;
       if (r.status === 401) return Auth.expired();

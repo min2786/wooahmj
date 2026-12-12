@@ -163,11 +163,12 @@
     const it = q.qs[q.idx];
     $('qNum').textContent = `문제 ${q.idx + 1}`;
     $('qPrompt').textContent = it.prompt;
-    const pic = $('qPic'); pic.hidden = !it.pic && !it.img;
-    if (it.img) pic.innerHTML = `<img class="qimg" src="${esc(it.img)}" alt="">${it.pic ? `<span class="qtxt">${esc(it.pic)}</span>` : ''}`; else pic.textContent = it.pic;
+    const pic = $('qPic'); pic.hidden = !it.pic && !it.img && !it.picHtml;
+    if (it.picHtml) pic.innerHTML = it.picHtml;
+    else if (it.img) pic.innerHTML = `<img class="qimg" src="${esc(it.img)}" alt="">${it.pic ? `<span class="qtxt">${esc(it.pic)}</span>` : ''}`; else pic.textContent = it.pic;
     pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '');
-    pic.style.fontSize = ''; fitPic(pic);
-    $('qChoices').className = 'choices' + (it.choices.length && it.choices.every(c => !/[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c)) ? ' emo' : '') + (it.choices.some(c => [...String(c)].length > 5) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
+    pic.style.fontSize = ''; if (!it.picHtml) fitPic(pic);
+    $('qChoices').className = 'choices' + (it.choices.length && it.choices.every(c => !/[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c)) ? ' emo' : '') + (it.choices.some(c => [...String(c)].length > (it.picKind === 'vishtml' ? 4 : 5)) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
     $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
     if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
@@ -175,7 +176,7 @@
       if (e.target.closest('.csay')) { e.stopPropagation(); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
       answer(b);
     });
-    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.lang === 'en' ? '🔊를 눌러 영어를 들어 봐요!<br>보기 🔊로 하나씩 들어 볼 수도 있어요' : '천천히 읽고 골라 보세요!';
+    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.lang === 'en' ? '🔊를 눌러 영어를 들어 봐요!<br>보기 🔊로 하나씩 들어 볼 수도 있어요' : it.helpText ? esc(it.helpText) : '천천히 읽고 골라 보세요!';
     // 도움 단계: 먼저 알아보기 카드 (누르면 들려줌, 자동 재생 없음)
     if (it.teach) {
       $('qHelp').innerHTML = `<span class="teach"><b>먼저 알아봐요</b>${it.teach.show ? `<i class="tshow">${esc(it.teach.show)}</i>` : ''}${esc(it.teach.text_ko)}<button class="tsay" id="tSay">🔊 들어 보기</button></span>`;
@@ -223,6 +224,7 @@
       right = r.is_correct;
       if (right && r.meaning) it.meaning = r.meaning;
       if (right && r.after) it.after = r.after;
+      if (right && r.explain) it.explain = r.explain;
       if (r.first && r.level?.decision === 'promote') q.levelUp = r.level;
       if (!right && r.first) it.hint = [r.hint_ko, r.strategy_hint?.hint_ko && `${r.strategy_hint.representation ? '[' + r.strategy_hint.representation + '] ' : ''}${r.strategy_hint.hint_ko}`].filter(Boolean).join('\n') || it.hint;
     } else right = pickv === it.answer;
@@ -234,6 +236,7 @@
       $('qFeedText').textContent = q.missed[q.idx] ? '👏 맞았어요! 다시 도전해서 해냈어요' : '🎉 정답이에요! 정말 잘했어요';
       if (it.follow) $('qHelp').innerHTML = `🗣️ <b>말해 볼까요?</b><br>${esc(it.follow)}`;
       if (it.meaning) $('qHelp').innerHTML = `🔤 <b>${esc(it.meaning)}</b>`;
+      if (it.explain) $('qHelp').innerHTML = `💡 ${esc(it.explain)}`;
       $('qNext').textContent = q.idx === q.qs.length - 1 ? '결과 보기　›' : '다음 문제　›';
       if (it.lang === 'en') say(it.after || it.say, 'en'); else say(q.missed[q.idx] ? '맞았어요!' : '정답이에요!');
       saveSession(); dots(); score(); $('qNext').focus();
@@ -346,6 +349,8 @@
     if (x.kind === 'kor') return startKor(x.key, btn);
     if (x.kind === 'eng') return startEng(x.key, btn);
     if (x.kind === 'nuri') return startNuri(btn);
+    if (x.kind === 'dict') return startDict(btn);
+    if (x.kind === 'play') { const [sj, un] = x.key.split('.'); return startPlay(sj, un, btn); }
     if (x.kind === 'book') { const [b, u] = x.key.split('.'); sel = b; if (!unlocked(b, +u)) { alert('앞 단원을 먼저 마쳐요'); return; } start(b, +u); }
   }
   // 끝낸 뒤 코스 소식 (도전 보너스·완주 보너스·너무 빨랐을 때)
@@ -376,8 +381,8 @@
     if (em.off) { b.innerHTML = offHtml(); $('engRe').onclick = () => { b.innerHTML = '<p class="eload">확인하는 중…</p>'; loadEngine(); checkEngine(true); }; return; }
     if (em.kind === 'nuri') {
       b.innerHTML = `<div class="nurigo"><img src="/img/creative.png" alt=""><div><b>엄마·아빠랑 하는 오늘의 놀이</b><p>놀이를 하나 끝까지 하면 <em>⭐ ${Auth.fmt(em.nuri_x2)}P</em>를 받아요${em.today_done ? ` · 오늘 ${em.today_done}개 했어요` : ''}</p></div><button class="egbtn" id="nuriGo">🎈 놀이 받기</button></div>`;
-      b.insertAdjacentHTML('beforeend', engSection(true));
-      $('nuriGo').onclick = startNuri; bindEng(b); return;
+      b.insertAdjacentHTML('beforeend', engSection(true) + playSection('story', '이야기 듣기', '📚', '짧은 이야기를 듣고 그림을 골라요 · 4문제', em.story, true));
+      $('nuriGo').onclick = startNuri; bindEng(b); bindPlay(b); return;
     }
     // 인우: 수학(위) · 국어(아래) 두 칸
     const lv = em.levels || {}, N = em.ladder.length;
@@ -400,11 +405,133 @@
       <div class="mtiles">${Object.keys(TILE).map(tile).join('')}</div></section>
       <section class="subjc"><div class="shead"><img src="/img/kor.png" alt=""><div><h4><em class="k">국어</em> 주제 고르기</h4><p>주제 하나에 5문제 · <span class="speak">말해 보기</span>는 소리 내어 답해요</p></div></div>
       <div class="kcols">${GROUPS.map(([g, c, re]) => `<div class="kgroup"><h5><span style="background:${c}"></span>${g}</h5>${em.kor.filter(k => re.test(k.key)).map(kt).join('')}</div>`).join('')}</div></section>
-      ${engSection(false)}`;
-    bindEng(b);
+      ${engSection(false)}
+      <section class="subjc newsec"><div class="shead"><span class="engic dic">✏️</span><div><h4><em class="d">받아쓰기</em></h4><p>하루 5문장 · 듣고 공책에 쓰고, 정답을 보며 어절마다 체크해요</p></div><button class="dictgo" id="dictGo">✏️ 받아쓰기 시작</button></div></section>
+      ${playSection('life', '생활 수학', '🕐', '시계 보기 · 돈 세기 · 길이 비교 · 6문제', em.life)}
+      ${playSection('wise', '슬기로운 생활', '🌱', '학교 · 사람들 · 우리나라 · 탐험 · 6문제', em.wise)}`;
+    bindEng(b); bindPlay(b); $('dictGo').onclick = () => startDict($('dictGo'));
     b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => startMath(x.dataset.t, x));
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => startKor(x.dataset.k, x));
   }
+  // ── 새 과목 칸 (생활 수학·슬기로운 생활·이야기 듣기) ──
+  function playSection(subj, name, icon, sub, units, small) {
+    if (!units) return '';
+    return `<section class="subjc newsec${small ? ' insmall' : ''}"><div class="shead"><span class="engic ps-${subj}">${icon}</span><div><h4><em class="p-${subj}">${name}</em></h4><p>${sub}</p></div></div>
+      <div class="engunits">${units.map(x => `<button class="kt eu" data-ps="${subj}" data-pu="${esc(x.unit)}"><i class="e">${esc(x.icon)}</i><span class="kn">${esc(x.title)}</span>${x.rec ? `<span class="r2">${x.rec === 'weak' ? '다시 해 봐요' : '복습할 때'}</span>` : ''}</button>`).join('')}</div></section>`;
+  }
+  function bindPlay(b) { b.querySelectorAll('[data-ps]').forEach(x => x.onclick = () => startPlay(x.dataset.ps, x.dataset.pu, x)); }
+  function clockSvg(h, m) {
+    const nums = Array.from({ length: 12 }, (_, i) => { const a = (i + 1) * Math.PI / 6; return `<text x="${85 + 62 * Math.sin(a)}" y="${91 - 62 * Math.cos(a)}">${i + 1}</text>`; }).join('');
+    const ticks = Array.from({ length: 60 }, (_, i) => { const a = i * Math.PI / 30, r1 = i % 5 ? 74 : 70; return `<line x1="${85 + r1 * Math.sin(a)}" y1="${85 - r1 * Math.cos(a)}" x2="${85 + 78 * Math.sin(a)}" y2="${85 - 78 * Math.cos(a)}" stroke="#d9b9a3" stroke-width="${i % 5 ? 1 : 2.5}"/>`; }).join('');
+    const ha = ((h % 12) + m / 60) * Math.PI / 6, ma = m * Math.PI / 30;
+    return `<svg class="clock" viewBox="0 0 170 170" aria-label="시계"><circle cx="85" cy="85" r="80" fill="#fff" stroke="#e8c9b4" stroke-width="5"/>${ticks}<g class="cn">${nums}</g>
+      <line x1="85" y1="85" x2="${85 + 40 * Math.sin(ha)}" y2="${85 - 40 * Math.cos(ha)}" stroke="#e85e3f" stroke-width="8" stroke-linecap="round"/>
+      <line x1="85" y1="85" x2="${85 + 62 * Math.sin(ma)}" y2="${85 - 62 * Math.cos(ma)}" stroke="#3a7bd5" stroke-width="5" stroke-linecap="round"/><circle cx="85" cy="85" r="6" fill="#56280f"/></svg>`;
+  }
+  function visualHtml(v) {
+    if (!v) return '';
+    if (v.kind === 'clock') return `<div class="vis">${clockSvg(v.h, v.m)}<small>빨강 = 짧은 바늘(시) · 파랑 = 긴 바늘(분)</small></div>`;
+    if (v.kind === 'money') return `<div class="vis coins">${v.items.map(x => x >= 1000 ? `<span class="bill">${x}원</span>` : `<span class="coin${x >= 500 ? '' : ' s'}">${x}</span>`).join('')}</div>`;
+    if (v.kind === 'length') return `<div class="vis bars">${v.bars.map(b => `<div class="lbar"><span class="li">${esc(b.icon)} ${esc(b.label)}</span><span class="lt">${'<i></i>'.repeat(b.units)}</span></div>`).join('')}<small>한 칸씩 세어 봐요</small></div>`;
+    if (v.kind === 'scene') return `<div class="vis scene">${esc(v.emoji)}</div>`;
+    if (v.kind === 'story') return `<div class="vis story"><span class="se">${esc(v.emoji)}</span><p>${esc(v.text)}</p></div>`;
+    return '';
+  }
+  async function startPlay(subj, unit, btn) {
+    const r = await engStart('/api/engine/play/start', { subject: subj, unit }, btn); if (!r) return;
+    const name = { life: '생활 수학', wise: '슬기로운 생활', story: '이야기 듣기' }[subj];
+    engQuiz('play', r.set, subj === 'story' ? name : `${name} · ${r.title}`, r.items.map(x => ({ helpText: subj === 'story' ? '그림을 누르면 이야기를 들려줘요 🔊' : null,
+      prompt: x.prompt, picHtml: visualHtml(x.visual), picKind: 'vishtml', choices: x.choices, say: x.speak, teach: x.teach, support: x.support,
+      hint: x.teach?.text_ko || (subj === 'story' ? '🔊를 눌러 이야기를 다시 들어 봐요' : '천천히 다시 보고 골라 봐요') })), { subject: subj, unit });
+  }
+
+  // ── 받아쓰기: 듣기 → 공책에 쓰기 → 정답 보고 어절 체크 → 틀린 낱말 다시(보고·가리고·쓰고·확인) ──
+  let dq = null;
+  async function startDict(btn) {
+    const r = await engStart('/api/engine/dict/start', {}, btn); if (!r) return;
+    dq = { ...r, idx: 0, phase: 'listen', marks: [], res: [], t0: Date.now(), ccc: null };
+    $('app').hidden = true; $('dict').hidden = false; window.scrollTo(0, 0); keepAwake(true);
+    if (history.state?.dict !== true) history.pushState({ dict: true }, '');
+    renderDict();
+  }
+  function renderDict() {
+    const it = dq.items[dq.idx], n = dq.items.length, R = dq.rules;
+    $('dTop').innerHTML = `${dq.level}급${dq.level_title && dq.level_title !== dq.level + '급' ? ' · ' + esc(dq.level_title) : ''}${dq.source === 'school' ? ' <small>학교 급수표</small>' : ''} <span class="dprog">${dq.idx + 1} / ${n}</span>`;
+    const box = $('dBox');
+    if (dq.phase === 'listen') {
+      box.innerHTML = `<span class="step">${dq.idx + 1}번 문장${it.review ? ' · 복습' : ''}</span>
+        <div class="dplay"><button class="bigsay" id="dSay" aria-label="문장 듣기">🔊</button><p>눌러서 듣고 <b>공책에</b> 써요 · 몇 번 들어도 괜찮아요</p>
+        <div class="dbtns"><button id="dSlow">🐢 천천히 듣기</button><button id="dAgain">🔁 한 번 더</button></div></div>
+        <div class="notebook"><i>✏️ 공책에 ${dq.idx + 1}번을 써요</i></div><button class="dgo" id="dShow">다 썼어요 · 정답 보기 ›</button>`;
+      $('dSay').onclick = $('dAgain').onclick = () => say(it.text);
+      $('dSlow').onclick = () => say(it.words.map(w => w.w.replace(/[.,?!]/g, '')).join(', '));
+      $('dShow').onclick = () => { dq.phase = 'check'; dq.marks = it.words.map(() => null); stopVoice(); renderDict(); };
+      return;
+    }
+    if (dq.phase === 'check') {
+      box.innerHTML = `<span class="step">${dq.idx + 1}번 · 내가 맞게 쓴 어절에 ⭕, 틀린 어절에 ❌</span><p class="dsent">"${esc(it.text)}"</p>
+        <div class="dwords">${it.words.map((w, i) => { const k = w.rules.find(x => x !== 'plain'); return `<div class="dw ${dq.marks[i] === true ? 'ok' : dq.marks[i] === false ? 'no' : ''}"><b>${esc(w.w)}</b>${k ? `<span class="dr">${esc(R[k].name)}</span>` : ''}${w.pron ? `<span class="dp">[${esc(w.pron)}]</span>` : ''}
+          <div class="dmk"><button data-i="${i}" data-v="1" aria-label="맞음">⭕</button><button data-i="${i}" data-v="0" aria-label="틀림">❌</button></div></div>`; }).join('')}</div>
+        <p class="dnote">[ ] 안은 대략 이렇게 소리 나요 · 보호자와 함께 체크해도 좋아요</p>
+        <button class="dgo" id="dCheck" ${dq.marks.every(x => x !== null) ? '' : 'disabled'}>체크 끝 ›</button>`;
+      box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { dq.marks[+b.dataset.i] = b.dataset.v === '1'; renderDict(); });
+      $('dCheck').onclick = async () => {
+        $('dCheck').disabled = true;
+        const r = await Auth.call('/api/engine/dict/mark', { method: 'POST', body: { set: dq.set, idx: dq.idx, marks: dq.marks } });
+        if (r.status === 401) return Auth.expired();
+        if (r.status === 503) { window.WooahEngineDown(); $('dCheck').disabled = false; return; }
+        if (r.error && r.error !== 'already') { alert('저장하지 못했어요. 다시 눌러 주세요'); $('dCheck').disabled = false; return; }
+        dq.res[dq.idx] = r; dq.levelUp = r.level_up || dq.levelUp;
+        if (r.wrong?.length) { dq.phase = 'fix'; dq.ccc = { list: r.wrong, wi: 0, step: 0, similar: r.similar || {} }; say('틀린 낱말을 한 번 더 연습해 봐요'); }
+        else { dq.phase = 'good'; say('모두 맞았어요! 정말 잘했어요!'); }
+        renderDict();
+      };
+      return;
+    }
+    if (dq.phase === 'good') {
+      box.innerHTML = `<div class="dgood">🎉 ${dq.idx + 1}번 모두 맞았어요!</div><button class="dgo" id="dNext2">${dq.idx + 1 < n ? '다음 문장 ›' : '결과 보기 ›'}</button>`;
+      $('dNext2').onclick = nextDict; return;
+    }
+    // fix: 보고 → 가리고 → 쓰고 → 확인
+    const c = dq.ccc, w = c.list[c.wi], k = w.rules.find(x => x !== 'plain'), word = w.w.replace(/[.,?!]/g, '');
+    const steps = [['① 보고 읽기', word, '소리 내어 읽어요'], ['② 가리기', '', '눈을 감고 떠올려요'], ['③ 공책에 쓰기', '✏️', '3번 써요'], ['④ 맞춰 보기', word, '같으면 끝!']];
+    box.innerHTML = `<span class="step">다시 연습 · ${c.wi + 1} / ${c.list.length}</span>
+      <div class="ccc">${steps.map((s2, i) => `<div class="${i === c.step ? 'cur' : i < c.step ? 'did' : ''}">${s2[0]}<b class="${i === 1 && c.step >= 1 ? 'cover' : ''}">${i <= c.step || i === 2 ? esc(s2[1] || word) : '?'}</b>${s2[2]}</div>`).join('')}</div>
+      ${k ? `<div class="tipbox">💡 <b>${esc(R[k].name)}</b> — ${esc(R[k].tip)}</div>` : ''}
+      ${c.similar[w.w]?.length ? `<div class="tipbox sim">비슷한 낱말도 같이 읽어 봐요: <b>${c.similar[w.w].map(esc).join(' · ')}</b></div>` : ''}
+      <div class="tipbox blue">🗓️ 이 낱말은 며칠 뒤에 다시 불러 줄게요</div>
+      <div class="dbtns"><button id="cSay">🔊 낱말 듣기</button><button class="dgo inl" id="cNext">${c.step < 3 ? '다음 단계 ›' : c.wi + 1 < c.list.length ? '다음 낱말 ›' : dq.idx + 1 < n ? '다음 문장 ›' : '결과 보기 ›'}</button></div>`;
+    $('cSay').onclick = () => say(word);
+    $('cNext').onclick = () => { if (c.step < 3) { c.step++; renderDict(); } else if (c.wi + 1 < c.list.length) { c.wi++; c.step = 0; renderDict(); } else nextDict(); };
+  }
+  function nextDict() {
+    if (dq.idx + 1 < dq.items.length) { dq.idx++; dq.phase = 'listen'; renderDict(); return; }
+    finishDict();
+  }
+  async function finishDict() {
+    const seconds = Math.round((Date.now() - dq.t0) / 1000), done = dq;
+    $('dTitle').innerHTML = `받아쓰기 <em>완료!</em>`; $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요';
+    $('dEarn').hidden = true; $('dLevel').hidden = true; $('dTime').textContent = seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`; $('done').hidden = false;
+    const r = await Auth.call('/api/engine/finish', { method: 'POST', body: { set: done.set, seconds } });
+    if (r.status === 401) { $('done').hidden = true; return Auth.expired(); }
+    if (!r.ok) { $('dStars').textContent = '⚠️'; $('dMsg').textContent = '기록을 저장하지 못했어요'; $('dGain').textContent = '-'; return; }
+    $('dScore').textContent = `${r.correct}/${r.total} 어절`;
+    $('dStars').innerHTML = '★'.repeat(r.stars) + `<span class="off">${'★'.repeat(3 - r.stars)}</span>`; $('dGain').textContent = `★${r.stars}`;
+    $('dMsg').textContent = r.correct === r.total ? '모두 맞았어요! 최고예요!' : '틀린 낱말은 며칠 뒤에 다시 연습해요. 잘했어요!';
+    if (done.levelUp) { $('dLevel').hidden = false; $('dLevel').innerHTML = `🎉 ${done.levelUp.to}급으로 올라갔어요!<small>${esc(done.levelUp.title)}</small>`; }
+    showEarn(r.points, '어절의 절반 이상 맞히면 포인트를 받아요'); courseNews(r);
+    $('dNext').hidden = false; $('dNext').textContent = '공부하기로 ›'; $('dNext').onclick = () => closeDict(false);
+    $('dRetry').hidden = true;
+    say(r.stars >= 1 ? '받아쓰기 끝! 잘했어요!' : '조금씩 늘고 있어요!');
+  }
+  function closeDict(fromPop) {
+    keepAwake(false); stopVoice(); dq = null; $('dict').hidden = true; $('done').hidden = true; $('dRetry').hidden = false; $('app').hidden = false;
+    if (!fromPop && history.state?.dict) history.back();
+    load();
+  }
+  $('dBack').onclick = () => dq && dq.res.length < dq.items.length ? askLeave('받아쓰기를 다 하면 포인트를 받아요. 그래도 그만할까요?', () => closeDict(false)) : closeDict(false);
+  window.addEventListener('popstate', () => { if (!$('dict').hidden) closeDict(true); });
+
   // 영어 놀이 칸 (두 아이 공통)
   function engSection(small) {
     if (!em.eng) return '';
@@ -478,6 +605,7 @@
     $('dNext').onclick = () => { $('done').hidden = true; const fake = document.createElement('button'); done.mode === 'math' ? startMath(done.topic, fake) : startKor(done.set && done.korKey, fake); };
     $('dRetry').textContent = '공부하기로'; $('dRetry').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); };
     if (done.mode === 'eng') { $('dNext').onclick = () => { $('done').hidden = true; startEng(done.unit, document.createElement('button')); }; }
+    if (done.mode === 'play') { $('dNext').onclick = () => { $('done').hidden = true; startPlay(done.subject, done.unit, document.createElement('button')); }; }
     if (done.mode === 'kor') { $('dNext').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); }; $('dNext').textContent = '다른 주제 고르기 ›'; $('dRetry').hidden = true; }
     q = null; say(r.stars >= 1 ? '다 풀었어요! 잘했어요!' : '다시 도전해 볼까요?');
     loadEngine();

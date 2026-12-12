@@ -264,3 +264,47 @@
 @media(min-width:761px) and (max-width:1100px){.cslots.n4{grid-template-columns:repeat(2,1fr)}}
 .teach{display:block}.teach b{display:block;color:#c0441f}.teach .tshow{display:block;font:34px Jua;font-style:normal;margin:4px 0}
 .tsay{display:block;margin-top:8px;border:0;border-radius:12px;background:#ffe3d6;color:#8a3a1c;font:16px Jua;padding:8px 12px;cursor:pointer}
+/* ── 새 과목 ── */
+.engic.dic{background:#ffe1d8}.engic.ps-life{background:#d9f3ea}.engic.ps-wise{background:#e3f0ff}.engic.ps-story{background:#efe4fb}
+.shead h4 .d{color:#e85e3f}.shead h4 .p-life{color:#1f8f72}.shead h4 .p-wise{color:#2f7fc8}.shead h4 .p-story{color:#8a55c4}
+.newsec .shead{flex-wrap:wrap}.dictgo{margin-left:auto;border:0;border-radius:16px;background:#ff7657;color:#fff;font:19px Jua;padding:12px 20px;cursor:pointer;min-height:50px}
+.qpic.vishtml{cursor:pointer;height:auto;min-height:200px;display:flex;align-items:center;justify-content:center;padding:14px}
+.vis{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}.vis small{font:13px 'Gowun Dodum',sans-serif;color:#8b6a55}
+.vis .clock{width:200px;height:200px}.vis .clock .cn text{font:15px Jua;fill:#56280f;text-anchor:middle;dominant-baseline:middle}
+.vis.coins{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px}
+.coin{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font:17px Jua;color:#5a3d12;border:3px solid #c9a24a;background:radial-gradient(circle at 35% 30%,#fff3c4,#e8c25a)}
+.coin.s{width:56px;height:56px;border-color:#a8a8a8;background:radial-gradient(circle at 35% 30%,#fff,#c9c9c9);color:#444;font-size:15px}
+.bill{width:110px;height:58px;border-radius:9px;background:linear-gradient(135deg,#bfe3c8,#8cc79c);border:2px solid #6fa97f;display:grid;place-items:center;font:18px Jua;color:#2b5a37}
+.vis.bars{gap:12px}.lbar{display:grid;grid-template-columns:110px auto;gap:10px;align-items:center;width:100%;max-width:520px}
+.lbar .li{font:18px Jua;color:#56280f;text-align:right}.lbar .lt{display:flex;gap:3px}.lbar .lt i{width:34px;height:26px;border-radius:5px;background:#ffcf9e;border:1px solid #e9a86b}
+.vis.scene{font-size:78px;line-height:1.2;text-align:center}
+.vis.story{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;text-align:left}.vis.story .se{font-size:64px}
+.vis.story p{margin:0;font-size:19px;line-height:1.7;color:#56280f}.vis.story .sl{grid-column:1/3;justify-self:center;font:14px Jua;background:#ffe3d6;color:#8a3a1c;border-radius:12px;padding:5px 12px}
+/* 받아쓰기 */
+.dcard{max-width:900px;margin:0 auto;padding:24px}.dcard .step{font:14px Jua;background:#ffe3d6;color:#b23d1b;border-radius:10px;padding:4px 10px;display:inline-block}
+#dTop small{font:13px Jua;background:#e9f6dc;color:#47781a;border-radius:8px;padding:2px 7px;margin-left:4px}.dprog{margin-left:10px;color:#8b6a55;font-size:16px}
+.dplay{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 0}
+.bigsay{width:160px;height:160px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff9a7d,#ff6a48);font-size:66px;box-shadow:0 10px 22px #ff6a4840;cursor:pointer}
+.dplay p{margin:0;font-size:17px;color:#6b4a3b;text-align:center}
+.dbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.dbtns button{font:17px Jua;border:1px solid #ecd9c9;border-radius:14px;padding:10px 16px;background:#fff;color:#56280f;cursor:pointer;min-height:48px}
+.notebook{background:repeating-linear-gradient(#fff 0 42px,#cfe0f2 42px 44px);border:1px solid #d8e4f0;border-radius:14px;height:92px;margin:10px 0;position:relative}
+.notebook i{position:absolute;left:16px;top:8px;font:22px 'Gowun Dodum';color:#8aa;font-style:normal}
+.dgo{display:block;margin:14px auto 0;border:0;border-radius:16px;background:#ff7657;color:#fff;font:20px Jua;padding:13px 26px;cursor:pointer;min-height:52px}
+.dgo:disabled{background:#e9d6c9;cursor:default}.dgo.inl{display:inline-block;margin:0}
+.dsent{font:26px Jua;text-align:center;color:#56280f;margin:14px 0}
+.dwords{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.dw{border:2px solid #e8d5c6;border-radius:18px;padding:12px 14px;background:#fff;text-align:center;min-width:110px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.dw b{font:30px Jua;color:#56280f}.dw .dr{font:12px Jua;color:#b46a00;background:#fff1c9;border-radius:8px;padding:1px 7px}.dw .dp{font-size:13px;color:#8b6a55}
+.dmk{display:flex;gap:8px;margin-top:6px}.dmk button{width:52px;height:46px;border-radius:12px;border:1px solid #e3cbb8;background:#fff;font-size:20px;cursor:pointer}
+.dw.ok{border-color:#9ccf6c;background:#f3faea}.dw.ok .dmk button:first-child{background:#7ab52b;border-color:#7ab52b}
+.dw.no{border-color:#ff9e85;background:#fff1ec}.dw.no .dmk button:last-child{background:#ff7657;border-color:#ff7657}
+.dnote{text-align:center;font-size:14px;color:#8b6a55}
+.dgood{font:28px Jua;color:#3f6d12;text-align:center;padding:30px 0}
+.ccc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.ccc div{border:1px solid #ecd9c9;border-radius:16px;background:#fff;padding:12px 6px;text-align:center;font-size:14px;color:#7b5b47}
+.ccc div b{display:block;font:30px Jua;color:#56280f;margin:6px 0;min-height:40px}.ccc div.cur{border:2px solid #ff7657;background:#fff4ef}.ccc div.did{opacity:.6}
+.ccc b.cover{background:#e9dccf;color:#e9dccf;border-radius:8px}
+.tipbox{background:#fff6dc;border:1px dashed #f0c15a;border-radius:14px;padding:10px 14px;font-size:15px;color:#6b4a1b;margin-top:10px}.tipbox.blue{background:#eef7ff;border-color:#9cc7ee;color:#24527a}
+.dcard .dbtns{margin-top:14px}
+@media(max-width:760px){.ccc{grid-template-columns:repeat(2,1fr)}.bigsay{width:130px;height:130px;font-size:54px}.dw b{font-size:24px}.dictgo{margin-left:0;width:100%}.lbar{grid-template-columns:80px auto}.lbar .lt i{width:24px}}
+.newsec .engic{font-size:34px;width:62px;height:62px;display:grid;place-items:center;border-radius:18px;flex:none}

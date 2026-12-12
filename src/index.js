@@ -466,11 +466,11 @@ const BOOK_UNIT_TITLE = { hangul: ['글자 만들기', '글자 나누기', '첫�
 async function recentPlays(env, uid, days = 14) {
   const rows = (await env.DB.prepare("SELECT kind, meta FROM engine_sets WHERE user_id = ? AND finished_at IS NOT NULL AND created_at >= unixepoch() - ? * 86400")
     .bind(uid, days).all()).results;
-  const c = { math: {}, kor: {}, eng: {} };
+  const c = { math: {}, kor: {}, eng: {}, play: {} };
   for (const r of rows) {
     const m = JSON.parse(r.meta || '{}'), k = r.kind === 'math' ? m.topic : r.kind === 'kor' ? m.standard_key : m.unit;
     if (c[r.kind] && k) c[r.kind][k] = (c[r.kind][k] || 0) + 1;
-    if (r.kind === 'play') c['play_' + m.subject] = (c['play_' + m.subject] || 0) + 1;
+    if (r.kind === 'play') { c['play_' + m.subject] = (c['play_' + m.subject] || 0) + 1; c.play[`${m.subject}.${m.unit}`] = (c.play[`${m.subject}.${m.unit}`] || 0) + 1; }
     if (r.kind === 'dict') c.dict = (c.dict || 0) + 1;
   }
   return c;
@@ -486,16 +486,17 @@ async function buildCourse(env, u, n) {
   const sum = await skillSummary(env, u.id), plays = await recentPlays(env, u.id), slots = [];
   const korChoice = KOR_TOPICS.filter(t => !KOR_OPEN.has(t[0]));
   if (u.id === 'ain') {
-    slots.push({ kind: 'nuri', key: null, title: '놀이 · 오늘의 놀이', icon: '🎈', tag: 'ch', label: '덜 해 본 영역', sub: '엄마·아빠랑 하나' });
-    const prog = (await env.DB.prepare('SELECT book, unit, stars FROM progress WHERE user_id = ?').bind(u.id).all()).results;
-    const next = b => { for (let x = 1; x <= BOOKS[b]; x++) if (!prog.some(p => p.book === b && p.unit === x && p.stars >= 1)) return x; return null; };
-    const bookSlot = b => { const x = next(b) || 1 + (prog.filter(p => p.book === b).length % BOOKS[b]);
-      return { kind: 'book', key: `${b}.${x}`, title: `${BOOK_NAMES[b]} · ${x}단원`, icon: BOOK_ICON[b], tag: 'nw', label: next(b) ? '이어서 하기' : '복습하기', sub: BOOK_UNIT_TITLE[b]?.[x - 1] || '10문제' }; };
-    slots.push(bookSlot('hangul'));
+    // 12/14부터 구몬 대신: 한글 읽기 · 수 놀이를 매일 (약한 것 → 복습할 때 → 덜 해 본 것), 영어 매일, 놀이·이야기 번갈아
+    const ainSlot = (subj, tagNew) => { const w = recOf(sum, subj, 'weak'), d = recOf(sum, subj, 'due'), list = PLAY_SUBJ[subj][1];
+      const fresh = list.map(x => x[0]).sort((a, b) => (plays.play?.[`${subj}.${a}`] || 0) - (plays.play?.[`${subj}.${b}`] || 0))[0];
+      const unit = w || d || fresh, t = list.find(x => x[0] === unit);
+      return { kind: 'play', key: `${subj}.${unit}`, title: `${PLAY_SUBJ[subj][0]} · ${t[1]}`, icon: t[2], tag: w ? 'ch' : tagNew, label: w ? '다시 해 봐요' : d ? '복습할 때가 됐어요' : '매일 ' + PLAY_SUBJ[subj][0], sub: '6문제' }; };
+    slots.push(ainSlot('read', 'nw'), ainSlot('num', 'nw'));
     // 영어는 매일 (약한 단원 → 복습할 때 → 좋아하는 단원), 이야기 듣기도 매일 (4칸)
     const ew = recOf(sum, 'en', 'weak'), ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), sw = recOf(sum, 'story', 'weak');
     slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
-    slots.push({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag: sw ? 'ch' : 'lk', label: sw ? '다시 해 봐요' : '이야기 듣기', sub: '듣고 그림 고르기' });
+    if (sw || kstDay().slice(-1) % 2) slots.push({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag: sw ? 'ch' : 'lk', label: sw ? '다시 해 봐요' : '이야기 듣기', sub: '듣고 그림 고르기' });
+    else slots.push({ kind: 'nuri', key: null, title: '놀이 · 오늘의 놀이', icon: '🎈', tag: 'lk', label: '엄마·아빠랑 하나', sub: '덜 해 본 영역' });
   } else {
     // 0) 매일 받아쓰기 (5문장)
     slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: '매일 받아쓰기', sub: '듣고 공책에 써요' });
@@ -601,7 +602,12 @@ const LIFE_UNITS = [['clock_hour', '시계: 몇 시', '🕐'], ['clock_half', '�
   ['money1', '돈 세기: 10원·100원', '🪙'], ['money2', '돈 세기: 500원·1000원', '💵'], ['length', '길이 비교', '📏'],
   ['pattern_shape', '규칙 찾기: 무늬', '🔁'], ['pattern_num', '규칙 찾기: 수 배열', '🔢'], ['pattern_chart', '규칙 찾기: 수 배열표', '💯']];
 const WISE_UNITS = [['school', '학교', '🏫'], ['people', '사람들', '👨‍👩‍👧'], ['country', '우리나라', '🇰🇷'], ['explore', '탐험(계절·자연)', '🔍']];
-const PLAY_SUBJ = { life: ['생활 수학', LIFE_UNITS], wise: ['슬기로운 생활', WISE_UNITS], story: ['이야기 듣기', [['stories', '이야기 듣기', '📚']]] };
+// 아인 (구몬 대신 12/14부터): 한글 읽기 · 수 놀이
+const READ_UNITS = [['r_vowel', '모음 글자: 아 야 어 여 …', '🔤'], ['r_syll_a', '글자 읽기: 가 갸 거 겨', '🅰️'], ['r_syll_o', '글자 읽기: 고 교 구 규 그 기', '🔠'], ['r_word', '낱말 읽기', '📖']];
+const NUM_UNITS = [['n_count', '세어 보기 (10개씩 묶어)', '🔢'], ['n_order', '수의 순서 (1~100)', '➡️'], ['n_chart', '수 배열표', '💯'], ['n_compare', '더 큰 수', '⚖️'], ['n_split', '모으기·가르기', '🍡']];
+const PLAY_SUBJ = { life: ['생활 수학', LIFE_UNITS], wise: ['슬기로운 생활', WISE_UNITS], story: ['이야기 듣기', [['stories', '이야기 듣기', '📚']]],
+  read: ['한글 읽기', READ_UNITS], num: ['수 놀이', NUM_UNITS] };
+const AIN_PLAY = new Set(['story', 'read', 'num']);
 function playUnits(subj, sum) {
   const s = sum?.subjects?.[subj], recs = s?.recommended_units || [];
   return PLAY_SUBJ[subj][1].map(([unit, title, icon]) => ({ unit, title, icon, rec: recs.includes(unit) ? ((s.units[unit]?.weak || 0) ? 'weak' : 'due') : null }));
@@ -676,7 +682,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (u.id === 'ain') {
       const done = await env.DB.prepare('SELECT COUNT(*) AS n FROM nuri_log WHERE user_id = ? AND done_at >= ?').bind(u.id, KST_MIDNIGHT()).first();
       const sumA = await skillSummary(env, u.id);
-      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id, sumA), story: playUnits('story', sumA) });
+      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id, sumA), story: playUnits('story', sumA), read: playUnits('read', sumA), num: playUnits('num', sumA) });
     }
     let levels = {};
     try {
@@ -931,10 +937,10 @@ async function engineStudyApi(req, env, path, u, ctx) {
   // ── 생활 수학·슬기로운 생활(인우), 이야기 듣기(아인) ──
   if (path === '/api/engine/play/start' && m === 'POST') {
     const b = await body(req), subj = String(b.subject || ''), unit = String(b.unit || (subj === 'story' ? 'stories' : ''));
-    if (!PLAY_SUBJ[subj] || !PLAY_SUBJ[subj][1].some(x => x[0] === unit) || (subj === 'story') !== (u.id === 'ain')) return json({ error: 'bad_request' }, 400);
+    if (!PLAY_SUBJ[subj] || !PLAY_SUBJ[subj][1].some(x => x[0] === unit) || AIN_PLAY.has(subj) !== (u.id === 'ain')) return json({ error: 'bad_request' }, 400);
     const gate = await courseGate(env, u, 'play', `${subj}.${unit}`); if (gate) return gate;
     let res;
-    try { res = await engineJson(env, u.id, '/api/v1/play/generate', { profile_id: pid, subject: subj, unit, count: subj === 'story' ? 4 : 6 }); }
+    try { res = await engineJson(env, u.id, '/api/v1/play/generate', { profile_id: pid, subject: subj, unit, count: subj === 'story' ? 4 : subj === 'read' || subj === 'num' ? 6 : 6 }); }
     catch (e) { return engineErr(e); }
     if (!res.ok) return json({ error: 'engine_refused' }, 422);
     const items = res.d.items || [];
@@ -944,7 +950,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
       JSON.stringify({ subject: subj, unit, title: res.d.title }),
       JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, explain: x.explain_ko || null, skill: x.skill_id, label: x.skill_label })))).run();
     return json({ set: id, subject: subj, unit, title: res.d.title, icon: res.d.icon,
-      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, visual: x.visual, choices: x.choices, speak: x.speak, support: x.support || 0, teach: x.teach || null })) });
+      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, visual: x.visual, choices: x.choices, speak: x.speak, support: x.support || 0, teach: x.teach || null, no_choice_tts: !!x.no_choice_tts })) });
   }
   if (path === '/api/engine/play/answer' && m === 'POST') {
     const b = await body(req), set = await loadSet(env, u, b.set, 'play'), i = Number(b.idx);

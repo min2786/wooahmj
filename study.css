@@ -390,3 +390,12 @@
 .qpic .vis.chartv span{display:grid;aspect-ratio:1;font:20px Jua}
 @media(max-width:600px){.qpic .vis.chartv span{font-size:13px}}
 .qpic .vis.chartv{width:min(620px,86vw)!important;flex:0 0 auto}
+/* 아인 한글 읽기 · 수 놀이 */
+.vis.wordv{font:84px Jua;color:#2b5d9a;letter-spacing:6px;padding:10px 0}
+.vis.countv{gap:4px}.vis.countv .ten,.vis.countv .ones{font-size:26px;line-height:1.2;letter-spacing:2px;background:#fff;border-radius:12px;padding:2px 10px;border:2px solid #cfe0f5}
+.vis.countv .ones{border-style:dashed;align-self:center}
+.vis.splitv{gap:0}.vis.splitv .tot{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:#ffe08a;border:3px solid #f2b84b;font:44px Jua;color:#7a4b00}
+.vis.splitv .legs{display:flex;gap:70px;height:34px}.vis.splitv .legs i{width:4px;height:40px;background:#e3c8b6;border-radius:2px;transform:rotate(28deg)}.vis.splitv .legs i:last-child{transform:rotate(-28deg)}
+.vis.splitv .parts{display:flex;gap:44px}.vis.splitv .parts b{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:#fff;border:3px solid #cfe0f5;font:38px Jua;color:#2b5d9a}
+.vis.splitv .parts b.qm{border:3px dashed #ff7657;color:#ff7657;background:#fff4ef}
+.engic.ps-read{background:#e3f0ff}.engic.ps-num{background:#fff4d6}em.p-read{color:#2f6fd0;font-style:normal}em.p-num{color:#d98a12;font-style:normal}

@@ -153,7 +153,7 @@
       <div class="glv">${D.levels.map(l => `<span class="${l.level < D.level ? 'on' : l.level === D.level ? 'cur' : ''}">${l.level}급${l.source === 'school' ? ' 🏫' : ''}</span>`).join('')}</div><p class="tnone">🏫 = 학교 급수표 · 없으면 엔진이 만든 문장으로 연습해요</p></div>`}</section>`;
     const eng = `<section class="card" style="margin-top:14px"><h3>🔤 영어 놀이 <small class="logsub">정식 교과(3학년) 전 듣기·그림 놀이</small></h3>${(R.eng || []).length ? R.eng.sort((a, b) => b.sets - a.sets).map(k => { const p = k.total ? Math.round(k.correct / k.total * 100) : 0;
       return `<div class="korrow"><b>${esc(k.title)}</b><span>${k.sets}번</span><div class="bar" title="처음에 맞힌 비율 ${p}%"><i style="width:${p}%"></i></div></div>`; }).join('') : '<p class="tnone">아직 영어 놀이 기록이 없어요</p>'}</section>`;
-    const SK = R.skills, order = ['dict', 'ko', 'en', 'life', 'wise', 'story', 'book', 'nuri'];
+    const SK = R.skills, order = ['dict', 'ko', 'en', 'life', 'wise', 'story', 'read', 'num', 'book', 'nuri'];
     const chip = (t, n, c) => `<span class="skc ${c}">${t} <b>${n}</b></span>`;
     const pick = l => l.slice(0, 6).map(x => `<span class="skt">${esc(x.label)}<small>${x.recent_correct}/${x.recent_total}</small></span>`).join('');
     const subj = s => s.subject === 'nuri'

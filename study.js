@@ -170,7 +170,7 @@
     pic.style.fontSize = ''; if (!it.picHtml) fitPic(pic);
     $('qChoices').className = 'choices' + (it.choices.length && it.choices.every(c => !/[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c)) ? ' emo' : '') + (it.choices.some(c => [...String(c)].length > (it.picKind === 'vishtml' ? 4 : 5)) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
-    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
+    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) && !it.noCsay ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
     if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
     $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = e => {
       if (e.target.closest('.csay')) { e.stopPropagation(); sigTap('replays'); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
@@ -188,7 +188,7 @@
     q.tried = []; sigStart();
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
     if (it.lang === 'en') { prefetch([it.say, ...(it.clang === 'en' ? it.choices : []), ...(it.teach ? [it.teach.speak] : [])], 'en'); }
-    else prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
+    else prefetch([it.say, ...(it.open || it.noCsay ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
   const VOW = { 'ㅏ': '아', 'ㅐ': '애', 'ㅑ': '야', 'ㅒ': '얘', 'ㅓ': '어', 'ㅔ': '에', 'ㅕ': '여', 'ㅖ': '예', 'ㅗ': '오', 'ㅘ': '와', 'ㅙ': '왜', 'ㅚ': '외', 'ㅛ': '요', 'ㅜ': '우', 'ㅝ': '워', 'ㅞ': '웨', 'ㅟ': '위', 'ㅠ': '유', 'ㅡ': '으', 'ㅢ': '의', 'ㅣ': '이' };
@@ -411,7 +411,9 @@
     if (em.off) { b.innerHTML = offHtml(); $('engRe').onclick = () => { b.innerHTML = '<p class="eload">확인하는 중…</p>'; loadEngine(); checkEngine(true); }; return; }
     if (em.kind === 'nuri') {
       b.innerHTML = `<div class="nurigo"><img src="/img/creative.png" alt=""><div><b>엄마·아빠랑 하는 오늘의 놀이</b><p>놀이를 하나 끝까지 하면 <em>⭐ ${Auth.fmt(em.nuri_x2)}P</em>를 받아요${em.today_done ? ` · 오늘 ${em.today_done}개 했어요` : ''}</p></div><button class="egbtn" id="nuriGo">🎈 놀이 받기</button></div>`;
-      b.insertAdjacentHTML('beforeend', engSection(true) + playSection('story', '이야기 듣기', '📚', '짧은 이야기를 듣고 그림을 골라요 · 4문제', em.story, true));
+      b.insertAdjacentHTML('beforeend', playSection('read', '한글 읽기', '📖', '글자를 듣고 고르기 · 낱말 읽고 그림 고르기 · 6문제', em.read, true)
+        + playSection('num', '수 놀이', '🔢', '세어 보기 · 수의 순서 · 더 큰 수 · 모으기·가르기 · 6문제', em.num, true)
+        + engSection(true) + playSection('story', '이야기 듣기', '📚', '짧은 이야기를 듣고 그림을 골라요 · 4문제', em.story, true));
       $('nuriGo').onclick = startNuri; bindEng(b); bindPlay(b); return;
     }
     // 인우: 수학(위) · 국어(아래) 두 칸
@@ -466,15 +468,19 @@
     if (v.kind === 'seq') return `<div class="vis seqv">${v.items.map(x => `<span class="${x === '?' ? 'qm' : /^\d+$/.test(x) ? 'n' : 'e'}">${esc(x)}</span>`).join('')}</div>`;
     if (v.kind === 'chart') { const mk = new Set((v.mark || []).map(([r, c]) => r + ',' + c));
       return `<div class="vis chartv">${v.rows.map((row, r) => row.map((n, c) => `<span class="${mk.has(r + ',' + c) ? 'mk' : ''}${v.hole && v.hole[0] === r && v.hole[1] === c ? ' qm' : ''}">${v.hole && v.hole[0] === r && v.hole[1] === c ? '?' : n}</span>`).join('')).join('')}</div>`; }
+    if (v.kind === 'word') return `<div class="vis wordv">${esc(v.text)}</div>`;
+    if (v.kind === 'count') { const ten = `<span class="ten">${esc(v.emoji).repeat(10)}</span>`;
+      return `<div class="vis countv">${ten.repeat(Math.floor(v.n / 10))}${v.n % 10 ? `<span class="ones">${esc(v.emoji).repeat(v.n % 10)}</span>` : ''}<small>한 줄에 10개씩</small></div>`; }
+    if (v.kind === 'split') return `<div class="vis splitv"><span class="tot">${v.total}</span><span class="legs"><i></i><i></i></span><span class="parts"><b>${v.part}</b><b class="qm">?</b></span></div>`;
     if (v.kind === 'scene') return `<div class="vis scene">${esc(v.emoji)}</div>`;
     if (v.kind === 'story') return `<div class="vis story"><span class="se">${esc(v.emoji)}</span><p>${esc(v.text)}</p></div>`;
     return '';
   }
   async function startPlay(subj, unit, btn) {
     const r = await engStart('/api/engine/play/start', { subject: subj, unit }, btn); if (!r) return;
-    const name = { life: '생활 수학', wise: '슬기로운 생활', story: '이야기 듣기' }[subj];
+    const name = { life: '생활 수학', wise: '슬기로운 생활', story: '이야기 듣기', read: '한글 읽기', num: '수 놀이' }[subj];
     engQuiz('play', r.set, subj === 'story' ? name : `${name} · ${r.title}`, r.items.map(x => ({ helpText: subj === 'story' ? '그림을 누르면 이야기를 들려줘요 🔊' : null,
-      prompt: x.prompt, picHtml: visualHtml(x.visual), picKind: 'vishtml', choices: x.choices, say: x.speak, teach: x.teach, support: x.support,
+      prompt: x.prompt, picHtml: visualHtml(x.visual), picKind: 'vishtml', choices: x.choices, say: x.speak, teach: x.teach, support: x.support, noCsay: !!x.no_choice_tts,
       hint: x.teach?.text_ko || (subj === 'story' ? '🔊를 눌러 이야기를 다시 들어 봐요' : '천천히 다시 보고 골라 봐요') })), { subject: subj, unit });
   }
 

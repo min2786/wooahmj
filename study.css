@@ -376,3 +376,17 @@
 @media(max-width:760px){.quiz.kid .ow{font-size:26px;padding:8px 14px;min-height:56px}}
 
 .gatebtns{display:flex;gap:10px}.gatebtns button{flex:1}.gatecard .gatebtns .out{flex:0 0 34%;background:#fff;color:#8b4d37;border:1.5px solid #f3ad91}
+/* 규칙 찾기 */
+.vis.seqv{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:6px}
+.vis.seqv span{min-width:58px;height:62px;border-radius:16px;background:#fff;border:3px solid #cfe0f5;display:grid;place-items:center;font:30px Jua;color:#2b5d9a;padding:0 8px}
+.vis.seqv span.e{font-size:34px}.vis.seqv span.qm{border:3px dashed #ff7657;color:#ff7657;background:#fff4ef}
+.vis.chartv{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;max-width:600px;margin:0 auto}
+.vis.chartv span{aspect-ratio:1;display:grid;place-items:center;background:#fff;border-radius:7px;font:18px Jua;color:#5a4a40;border:1px solid #e6dccf}
+.vis.chartv span.mk{background:#ffe08a;border-color:#f2b84b;color:#7a4b00}.vis.chartv span.qm{background:#fff4ef;border:2px dashed #ff7657;color:#ff7657}
+@media(max-width:600px){.vis.chartv span{font-size:13px;border-radius:5px}.vis.seqv span{min-width:44px;height:50px;font-size:24px}}
+.vis.seqv{flex-direction:row}.vis.chartv{width:100%;max-width:640px}
+.quiz.kid .vis.chartv span{font-size:20px}
+.qpic .vis.chartv{display:grid!important;grid-template-columns:repeat(10,minmax(0,1fr));width:100%;max-width:640px;gap:4px}
+.qpic .vis.chartv span{display:grid;aspect-ratio:1;font:20px Jua}
+@media(max-width:600px){.qpic .vis.chartv span{font-size:13px}}
+.qpic .vis.chartv{width:min(620px,86vw)!important;flex:0 0 auto}

@@ -137,3 +137,12 @@
 .rgh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 2px 6px}.rgh b{font:16px Jua;color:#6b4b36}.rgh span{font-size:12.5px;color:#9a7a66}
 .rgh .zipgo{margin-left:auto;width:auto;padding:6px 12px;font-size:14px}
 .zfiles{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.zfiles span{font-size:13px;background:#fff4ec;border-radius:10px;padding:4px 9px}.zfiles b{font-family:Jua;color:#c2401f;margin-right:5px}
+/* 올린 요청 · ZIP 끌어다 놓기 */
+.req.uploaded{background:#f2faea;border-color:#cfe8b5}.req.uploaded b,.req.uploaded .qlink{color:#3f7d17}
+.req.flash{animation:upflash 1.6s ease 2}@keyframes upflash{0%,100%{box-shadow:none}40%{box-shadow:0 0 0 4px #8cc63f99}}
+.upst{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}.upst img{width:54px;height:40px;object-fit:cover;border-radius:8px;border:2px solid #b9dc8a;background:#fff}
+.upst span{font:13.5px Jua;color:#3f7d17;background:#e4f2cf;border-radius:10px;padding:4px 10px}
+.rgh .upn{font-style:normal;color:#3f7d17}
+.zdrop{border:2.5px dashed #e8c3ad;border-radius:14px;padding:10px;text-align:center;font:14px Jua;color:#b38b6d;margin:4px 0 8px;background:#fffaf6}
+.zdrop.big{padding:26px;margin-top:12px;font-size:16px}.zdrop.on,.rgroup.zon .zdrop{border-color:#ff7657;background:#fff1ea;color:#c2401f}
+.rgroup.zon{outline:3px dashed #ff7657;outline-offset:3px}

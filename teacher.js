@@ -346,10 +346,10 @@
     <section class="card"><h3>🖼️ 그림 요청함 <small class="logsub">많이 기다리는 순서</small></h3>
       <div class="addreq"><input id="aqLabel" maxlength="40" placeholder="필요한 그림 이름 (예: 손수건, 곰돌이 웃는 얼굴)"><select id="aqKind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><button class="savebtn" id="aqAdd">요청 추가</button></div>
       ${objReq.length > 1 ? `<div class="sheetbar"><span>보기 그림·표정은 여러 개를 골라 <b>한 장에 같이</b> 만들 수 있어요 (최대 9개)</span><button class="savebtn" id="sheetGo" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}개 한 장으로 만들기</button></div>` : ''}
-      ${lib.reqs.length ? reqGroups().map(([g, rs]) => `<div class="rgroup"><div class="rgh"><b>${esc(g)}</b><span>${rs.length}개</span>${rs.length > 1 ? `<button class="savebtn zipgo" data-g="${esc(g)}">📦 ${rs.length}개 한 번에 (ZIP)</button>` : ''}</div>${rs.map(r => `<div class="req" data-id="${r.request_id}">
+      ${lib.reqs.length ? reqGroups().map(([g, rs]) => { const todo = rs.filter(r => !r.waiting_review).length; return `<div class="rgroup" data-g="${esc(g)}"><div class="rgh"><b>${esc(g)}</b><span>${todo ? `만들 것 ${todo}개` : ''}${rs.length - todo ? `${todo ? ' · ' : ''}<em class="upn">✅ 올린 것 ${rs.length - todo}개</em>` : ''}</span>${todo > 1 ? `<button class="savebtn zipgo" data-g="${esc(g)}">📦 ${todo}개 한 번에 (ZIP)</button>` : ''}</div>${todo > 1 ? '<div class="zdrop">📦 받은 ZIP을 이 칸에 끌어다 놓으면 바로 올라가요</div>' : ''}${rs.map(r => `<div class="req${r.waiting_review ? ' uploaded' : ''}${lib.justUp?.has(r.request_id) ? ' flash' : ''}" data-id="${r.request_id}">
         ${(r.kind === 'object' || r.kind === 'face') && objReq.length > 1 ? `<input type="checkbox" class="pick" ${picked.has(r.request_id) ? 'checked' : ''} aria-label="한 장에 같이 만들기">` : '<span></span>'}
-        <div>${r.preview ? `<a href="#" class="qlink" data-act="prev" title="이 그림이 들어갈 문제 미리 보기">🔍 ${esc(r.label)}</a>` : `<b>${esc(r.label)}</b>`}<p>${kindTag(r.kind)} 문제 ${r.need_count}개가 기다려요${r.contexts?.length ? ' · ' + esc(r.contexts.slice(-2).join(', ')) : ''}${r.avoid ? ` · 정답(${esc(r.avoid)})이 드러나지 않게` : ''}${r.waiting_review ? ' · <em>올린 그림 승인 대기</em>' : ''}</p></div>
-        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><button data-act="paste" class="pastebtn" title="ChatGPT에서 '이미지 복사'한 그림을 바로 붙여 넣어요">📥 붙여넣기</button><label class="up">⬆️ 파일<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')}</div>`).join('')
+        <div>${r.preview ? `<a href="#" class="qlink" data-act="prev" title="이 그림이 들어갈 문제 미리 보기">🔍 ${esc(r.label)}</a>` : `<b>${esc(r.label)}</b>`}<p>${kindTag(r.kind)} 문제 ${r.need_count}개가 기다려요${r.contexts?.length ? ' · ' + esc(r.contexts.slice(-2).join(', ')) : ''}${r.avoid ? ` · 정답(${esc(r.avoid)})이 드러나지 않게` : ''}</p>${r.waiting_review ? `<div class="upst">${lib.pending.filter(a => a.request_id === r.request_id).slice(0, 3).map(a => `<img data-src="/api/img/${a.asset_id}" alt="">`).join('')}<span>✅ 올렸어요 · 아래 <b>승인 기다리는 그림</b>에서 확인</span></div>` : ''}</div>
+        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><button data-act="paste" class="pastebtn" title="ChatGPT에서 '이미지 복사'한 그림을 바로 붙여 넣어요">📥 붙여넣기</button><label class="up">${r.waiting_review ? '↺ 다시 올리기' : '⬆️ 파일'}<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')}</div>`; }).join('')
         : '<p class="tnone">기다리는 요청이 없어요. 문제를 풀다가 그림이 필요하면 여기에 자동으로 쌓여요.</p>'}
     </section>
     <section class="card" style="margin-top:14px"><h3>✅ 승인 기다리는 그림 <small class="logsub">${lib.checklist.map(esc).join(' · ')}</small></h3>
@@ -378,12 +378,28 @@
       row.querySelector('[data-act=paste]').onclick = () => { pasteTo = r; markPaste(); pasteFromClipboard(r); };
       row.querySelector('[data-act=prev]')?.addEventListener('click', e => { e.preventDefault(); previewQ(r); });
       row.ondragover = e => { e.preventDefault(); row.classList.add('drop'); }; row.ondragleave = () => row.classList.remove('drop');
-      row.ondrop = e => { e.preventDefault(); row.classList.remove('drop'); const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith('image/')); if (f) upload('/assets', { request_id: r.request_id }, f); };
+      row.ondrop = e => { const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith('image/')); row.classList.remove('drop'); if (!f) return; e.preventDefault(); e.stopPropagation(); upload('/assets', { request_id: r.request_id }, f); };
       row.querySelector('[data-act=dismiss]').onclick = async () => { if (!confirm(`"${r.label}" 요청을 지울까요? 이 그림은 만들지 않아요.`)) return; await L(`/requests/${r.request_id}/dismiss`, { method: 'POST' }); renderAuthor(); };
       row.querySelector('[data-act=up]').onchange = async e => { const f = e.target.files[0]; if (!f) return; await upload('/assets', { request_id: r.request_id }, f); };
     });
     const sg = $('sheetGo'); if (sg) sg.onclick = sheetFlow;
-    $('author').querySelectorAll('.zipgo').forEach(b => b.onclick = () => zipFlow(reqGroups().find(([g]) => g === b.dataset.g)?.[1] || []));
+    $('author').querySelectorAll('.zipgo').forEach(b => b.onclick = () => zipFlow(reqGroups().find(([g]) => g === b.dataset.g)?.[1] || [], b.dataset.g));
+    // 묶음 칸에 ZIP을 바로 끌어다 놓기 (그림 한 장은 해당 요청 줄에 놓기)
+    $('author').querySelectorAll('.rgroup').forEach(gr => {
+      const g = gr.dataset.g;
+      gr.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) { e.preventDefault(); gr.classList.add('zon'); } });
+      gr.addEventListener('dragleave', e => { if (!gr.contains(e.relatedTarget)) gr.classList.remove('zon'); });
+      gr.addEventListener('drop', e => {
+        gr.classList.remove('zon'); const f = e.dataTransfer?.files?.[0];
+        if (!f || !(/\.zip$/i.test(f.name) || /zip/.test(f.type))) return;   // 그림 파일은 줄(req)의 drop이 처리
+        e.preventDefault(); e.stopPropagation();
+        const rs = (reqGroups().find(([x]) => x === g)?.[1] || []).filter(r => !r.waiting_review);
+        const order = zipOrder(g) || rs.map(r => r.request_id);
+        if (!order.length) return toast('이 묶음에는 새로 만들 그림이 없어요. 다시 올리려면 줄마다 ↺ 다시 올리기를 써 주세요');
+        zipUpload(f, order);
+      });
+    });
+    if (lib.justUp?.size) { setTimeout(() => $('author').querySelector('.req.flash')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); setTimeout(() => { lib.justUp = null; }, 4000); }
     $('author').querySelectorAll('.pcard').forEach(card => card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       const r = await L(`/assets/${card.dataset.id}/review`, { method: 'POST', body: { decision: b.dataset.act, label: card.querySelector('.plabel').value.trim() || undefined } });
@@ -394,31 +410,40 @@
   function reqGroups() {
     const m = new Map();
     for (const r of lib.reqs) { const g = `${r.contexts?.[r.contexts.length - 1] || '기타'} · ${KIND[r.kind]?.[0] || r.kind}`; if (!m.has(g)) m.set(g, []); m.get(g).push(r); }
+    for (const rs of m.values()) rs.sort((a, b) => (!!a.waiting_review - !!b.waiting_review) || (a.request_id < b.request_id ? -1 : 1));
     return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
   }
-  async function zipFlow(rs) {
-    rs = rs.slice(0, 30);
+  const zipOrder = g => { try { return JSON.parse(sessionStorage.getItem('zip:' + g) || 'null'); } catch { return null; } };
+  async function zipUpload(f, order) {
+    if (!/\.zip$/i.test(f.name) && !/zip/.test(f.type)) return toast('ZIP 파일만 놓아 주세요');
+    if (f.size > 60 * 1024 * 1024) return toast('60MB보다 작은 ZIP을 올려 주세요');
+    toast('ZIP을 올리는 중… (그림이 많으면 조금 걸려요)');
+    const r = await L('/assets/zip', { method: 'POST', body: { zip_base64: await fileB64(f), request_ids: order } });
+    if (r.status === 401) return Auth.expired();
+    if (r.assets) lib.justUp = new Set(r.assets.map(a => a.request_id).filter(Boolean));
+    toast(r.assets ? `✅ ${r.notice}` : `올리지 못했어요${typeof r.detail === 'string' ? ' · ' + r.detail : ''}`); renderAuthor();
+  }
+  async function zipFlow(rs, g) {
+    rs = rs.filter(r => !r.waiting_review).slice(0, 30);
     const p = await L('/requests/zip-prompt', { method: 'POST', body: { request_ids: rs.map(r => r.request_id) } });
     if (p.status === 401) return Auth.expired();
     if (!p.prompt) return toast(p.status === 503 ? '집 컴퓨터가 꺼져 있어요' : '프롬프트를 만들지 못했어요');
+    try { sessionStorage.setItem('zip:' + g, JSON.stringify(p.order)); } catch {}
     const bg = document.createElement('div'); bg.className = 'modalbg open';
     bg.innerHTML = `<div class="modal sheetm"><button class="close" aria-label="닫기">✕</button><h2>📦 <em>${rs.length}개</em> 한 번에 만들기</h2>
       <p class="sub">① 프롬프트를 ChatGPT에 붙여 넣고 ② 받은 <b>ZIP을 그대로</b> 올리면 파일 번호(01, 02…)대로 요청에 넣어 드려요. 번호가 없으면 파일 이름 → 순서로 짝지어요.</p>
       <div class="zfiles">${p.files.map(f => `<span><b>${f.file}</b>${esc(f.label)}</span>`).join('')}</div>
       <textarea readonly rows="7">${esc(p.prompt)}</textarea>
-      <div class="enbtns"><button class="b1" data-x="copy">📋 프롬프트 복사</button><label class="b2 up">⬆️ ZIP 올리기<input type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden></label></div></div>`;
+      <div class="enbtns"><button class="b1" data-x="copy">📋 프롬프트 복사</button><label class="b2 up">⬆️ ZIP 고르기<input type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden></label></div>
+      <div class="zdrop big">📦 받은 ZIP을 여기에 끌어다 놓아도 돼요</div></div>`;
     document.body.append(bg);
     const close = () => bg.remove();
     bg.querySelector('.close').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
     bg.querySelector('[data-x=copy]').onclick = () => copy(p.prompt);
-    bg.querySelector('input[type=file]').onchange = async e => {
-      const f = e.target.files[0]; if (!f) return;
-      if (f.size > 60 * 1024 * 1024) return toast('60MB보다 작은 ZIP을 올려 주세요');
-      close(); toast('ZIP을 올리는 중… (그림이 많으면 조금 걸려요)');
-      const r = await L('/assets/zip', { method: 'POST', body: { zip_base64: await fileB64(f), request_ids: p.order } });
-      if (r.status === 401) return Auth.expired();
-      toast(r.assets ? r.notice : `올리지 못했어요${typeof r.detail === 'string' ? ' · ' + r.detail : ''}`); renderAuthor();
-    };
+    bg.querySelector('input[type=file]').onchange = e => { const f = e.target.files[0]; if (f) { close(); zipUpload(f, p.order); } };
+    const z = bg.querySelector('.zdrop');
+    z.ondragover = e => { e.preventDefault(); z.classList.add('on'); }; z.ondragleave = () => z.classList.remove('on');
+    z.ondrop = e => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) { close(); zipUpload(f, p.order); } };
   }
   // ── 그림 붙여넣기: 프롬프트를 복사한 요청(또는 📥를 누른 요청)에 Ctrl+V / ⌘V 로 바로 올림 ──
   let pasteTo = null;
@@ -444,6 +469,9 @@
     z.addEventListener('paste', e => { const f = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/'))?.getAsFile();
       e.preventDefault(); if (!f) return toast('복사된 그림이 없어요'); close(); upload('/assets', { request_id: r.request_id }, asFile(f, r)); });
   }
+  // 요청 칸 밖에 파일을 떨어뜨려도 브라우저가 파일을 열어 버리지 않게
+  document.addEventListener('dragover', e => { if (!$('tab-author')?.hidden && [...(e.dataTransfer?.items || [])].some(i => i.kind === 'file')) e.preventDefault(); });
+  document.addEventListener('drop', e => { if ($('tab-author')?.hidden || e.defaultPrevented) return; if (e.dataTransfer?.files?.length) { e.preventDefault(); toast('그림 한 장은 요청 줄 위에, ZIP은 묶음 칸 위에 놓아 주세요'); } });
   document.addEventListener('paste', e => {
     if (!pasteTo || $('tab-author')?.hidden || document.querySelector('.pastem') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
     const f = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/'))?.getAsFile();
@@ -469,8 +497,8 @@
     toast('올리는 중…');
     const r = await L(path, { method: 'POST', body: { image_base64: await fileB64(f), ...extra } });
     if (r.status === 401) return Auth.expired();
-    if (!(r.error || r.detail)) pasteTo = null;
-    toast(r.error || r.detail ? `올리지 못했어요 ${typeof r.detail === 'string' ? '· ' + r.detail : ''}` : (r.notice || '올렸어요. 아래에서 승인해 주세요'));
+    if (!(r.error || r.detail)) { pasteTo = null; if (extra?.request_id) lib.justUp = new Set([extra.request_id]); else if (extra?.request_ids) lib.justUp = new Set(extra.request_ids.filter(Boolean)); }
+    toast(r.error || r.detail ? `올리지 못했어요 ${typeof r.detail === 'string' ? '· ' + r.detail : ''}` : '✅ 올렸어요! 요청 줄에 초록 표시가 생겨요 · 승인하면 문제에 들어가요');
     renderAuthor();
   }
   function copy(t) {

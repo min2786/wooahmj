@@ -598,7 +598,8 @@ const ENG_UNITS = [['abc1', '알파벳 A~M', '🔤'], ['abc2', '알파벳 N~Z', 
   ['gk001', '교재 영어', '📘']];   // gk001: 인우 학원 교재(GK001) 진도 따라가기 — 인우만
 const TEXTBOOK_KIDS = new Set(['inwoo']);   // 아인이 놀이 1개 = 1P
 const LIFE_UNITS = [['clock_hour', '시계: 몇 시', '🕐'], ['clock_half', '시계: 몇 시 30분', '🕜'], ['clock_5', '시계: 5분 단위', '⏰'],
-  ['money1', '돈 세기: 10원·100원', '🪙'], ['money2', '돈 세기: 500원·1000원', '💵'], ['length', '길이 비교', '📏']];
+  ['money1', '돈 세기: 10원·100원', '🪙'], ['money2', '돈 세기: 500원·1000원', '💵'], ['length', '길이 비교', '📏'],
+  ['pattern_shape', '규칙 찾기: 무늬', '🔁'], ['pattern_num', '규칙 찾기: 수 배열', '🔢'], ['pattern_chart', '규칙 찾기: 수 배열표', '💯']];
 const WISE_UNITS = [['school', '학교', '🏫'], ['people', '사람들', '👨‍👩‍👧'], ['country', '우리나라', '🇰🇷'], ['explore', '탐험(계절·자연)', '🔍']];
 const PLAY_SUBJ = { life: ['생활 수학', LIFE_UNITS], wise: ['슬기로운 생활', WISE_UNITS], story: ['이야기 듣기', [['stories', '이야기 듣기', '📚']]] };
 function playUnits(subj, sum) {

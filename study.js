@@ -463,6 +463,9 @@
     if (v.kind === 'clock') return `<div class="vis">${clockSvg(v.h, v.m)}<small>빨강 = 짧은 바늘(시) · 파랑 = 긴 바늘(분)</small></div>`;
     if (v.kind === 'money') return `<div class="vis coins">${v.items.map(x => x >= 1000 ? `<span class="bill">${x}원</span>` : `<span class="coin${x >= 500 ? '' : ' s'}">${x}</span>`).join('')}</div>`;
     if (v.kind === 'length') return `<div class="vis bars">${v.bars.map(b => `<div class="lbar"><span class="li">${esc(b.icon)} ${esc(b.label)}</span><span class="lt">${'<i></i>'.repeat(b.units)}</span></div>`).join('')}<small>한 칸씩 세어 봐요</small></div>`;
+    if (v.kind === 'seq') return `<div class="vis seqv">${v.items.map(x => `<span class="${x === '?' ? 'qm' : /^\d+$/.test(x) ? 'n' : 'e'}">${esc(x)}</span>`).join('')}</div>`;
+    if (v.kind === 'chart') { const mk = new Set((v.mark || []).map(([r, c]) => r + ',' + c));
+      return `<div class="vis chartv">${v.rows.map((row, r) => row.map((n, c) => `<span class="${mk.has(r + ',' + c) ? 'mk' : ''}${v.hole && v.hole[0] === r && v.hole[1] === c ? ' qm' : ''}">${v.hole && v.hole[0] === r && v.hole[1] === c ? '?' : n}</span>`).join('')).join('')}</div>`; }
     if (v.kind === 'scene') return `<div class="vis scene">${esc(v.emoji)}</div>`;
     if (v.kind === 'story') return `<div class="vis story"><span class="se">${esc(v.emoji)}</span><p>${esc(v.text)}</p></div>`;
     return '';

@@ -374,3 +374,5 @@
 .quiz.kid .ow{font-size:36px;padding:12px 22px;min-height:72px;border-radius:20px;border-width:3px}
 .quiz.kid .obuild{min-height:92px;border-width:3px}.quiz.kid .choice.ook{min-height:80px;font-size:30px}
 @media(max-width:760px){.quiz.kid .ow{font-size:26px;padding:8px 14px;min-height:56px}}
+
+.gatebtns{display:flex;gap:10px}.gatebtns button{flex:1}.gatecard .gatebtns .out{flex:0 0 34%;background:#fff;color:#8b4d37;border:1.5px solid #f3ad91}

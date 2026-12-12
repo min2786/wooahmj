@@ -400,6 +400,31 @@ async function pointsApi(req, env, path, u, ctx) {
     try { const r = await engineFetch(env, p2, init, { timeoutMs: 8000 }); return r.ok ? json({ ok: true, ...(await r.json()) }) : json({ error: 'engine_refused' }, 422); }
     catch { return json({ error: 'engine_off' }, 503); }
   }
+  // 숨은 목표 (보호자만) — 아이 화면·아이 토큰으로는 목표 이름·날짜를 볼 수 없음
+  if (path === '/api/parent/goals' && (m === 'GET' || m === 'POST' || m === 'PUT')) {
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    const ej = (p2, init) => engineFetch(env, p2, init, { timeoutMs: 12000 }).then(async r => r.ok ? json({ ok: true, ...(await r.json()) }) : json({ error: 'engine_refused', status: r.status }, r.status === 409 ? 409 : 422));
+    try {
+      if (m === 'GET') { const uid = new URL(req.url).searchParams.get('user') || 'inwoo'; if (!ENGINE_PROFILE[uid]) return json({ error: 'bad_request' }, 400); return await ej('/api/v1/goals/' + ENGINE_PROFILE[uid]); }
+      const b = await body(req), H = { 'content-type': 'application/json' };
+      if (m === 'POST') {
+        const uid = String(b.user || ''); if (!ENGINE_PROFILE[uid] || !/^\d{4}-\d{2}-\d{2}$/.test(String(b.target_date || ''))) return json({ error: 'bad_request' }, 400);
+        return await ej('/api/v1/goals', { method: 'POST', headers: H, body: JSON.stringify({ profile_id: ENGINE_PROFILE[uid], kind: String(b.kind || ''), param: String(b.param || ''), target_date: b.target_date }) });
+      }
+      const id = String(b.id || ''); if (!/^G_[0-9a-f]{12}$/.test(id)) return json({ error: 'bad_request' }, 400);
+      const patch = {}; if (b.target_date) patch.target_date = String(b.target_date); if (b.status) patch.status = String(b.status);
+      return await ej('/api/v1/goals/item/' + id, { method: 'PUT', headers: H, body: JSON.stringify(patch) });
+    } catch { return json({ error: 'engine_off' }, 503); }
+  }
+  // 학습 효과 리포트 (보호자만)
+  if (path === '/api/parent/effect' && m === 'GET') {
+    const uid = new URL(req.url).searchParams.get('user') || 'inwoo', days = Number(new URL(req.url).searchParams.get('days') || 28);
+    if (!ENGINE_PROFILE[uid] || ![0, 7, 28, 90].includes(days)) return json({ error: 'bad_request' }, 400);
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    try { const r = await engineFetch(env, `/api/v1/report/effect/${ENGINE_PROFILE[uid]}?days=${days}`, {}, { timeoutMs: 15000 });
+      return r.ok ? json({ ok: true, ...(await r.json()) }) : json({ error: 'engine_refused' }, 422); }
+    catch { return json({ error: 'engine_off' }, 503); }
+  }
   // 선행 허용 (계산 단계, 0~2학년 앞까지) — 엔진에 저장
   if (path === '/api/parent/advance' && m === 'POST') {
     const b = await body(req), uid = String(b.user || ''), n = Number(b.advance);
@@ -493,7 +518,10 @@ async function buildCourse(env, u, n) {
     let topics = ['addition', 'subtraction'];
     try { const { d } = await engineJson(env, u.id, '/api/v1/questions/progress/' + ENGINE_PROFILE[u.id], undefined, 5000);
       if (d.topics?.multiplication?.current_level || d.topics?.multiplication?.next_start_level) topics = ['multiplication', ...topics]; } catch {}
-    const topic = topics.sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
+    let topic = topics.sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
+    // 숨은 목표가 빠듯하거나 늦으면 계산 칸을 그 주제로 고정 (아이에게는 그냥 '오늘의 계산')
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/goals/focus/' + ENGINE_PROFILE[u.id], undefined, 5000);
+      if (ok && d.course_topic && topics.includes(d.course_topic)) topic = d.course_topic; } catch {}
     slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: '새로 배우기', sub: '10문제' });
     // 3) 매일 영어: 학원 교재가 들어와 있으면 교재 진도(복습 + 다음 시간 미리 보기), 아니면 복습할 단원 (도전 칸과 겹치지 않게)
     const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);
@@ -776,7 +804,8 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const imgs = await libraryNeeds(env, items.map(c => c.passage ? {
       label: `${c.title}: ${c.passage.slice(0, 24)}…`, kind: 'scene',
       passage: c.passage, brief: [c.illustration_brief, '지문: ' + c.passage].filter(Boolean).join(' / ').slice(0, 600),
-      avoid: c.expected_answer ? String(c.expected_answer).slice(0, 200) : null, context: `국어 · ${t[1]}` } : null));
+      avoid: c.expected_answer ? String(c.expected_answer).slice(0, 200) : null, context: `국어 · ${t[1]}`,
+      preview: { subject: '국어', title: t[1], passage: c.passage, prompt: c.prompt, choices: (c.choices || []).map(String), answer: c.expected_answer ?? null } } : null));
     const id = 'k_' + randomHex(10);
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'kor',
       JSON.stringify({ standard_key: t[0], title: t[1] }),

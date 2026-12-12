@@ -106,7 +106,8 @@
   const TOPIC = { addition: '덧셈', subtraction: '뺄셈', multiplication: '곱셈구구' };
   let rep = null, repSeq = 0;
   async function loadReport() {
-    const my = ++repSeq; $('report').innerHTML = '<p class="tload">기록을 불러오는 중…</p>';
+    const my = ++repSeq; if (view === 'fx') return loadEffect(my);
+    $('report').innerHTML = viewBar() + '<p class="tload">기록을 불러오는 중…</p>'; bindView();
     const r = await Auth.call('/api/parent/report?user=' + kid);
     if (my !== repSeq) return;
     if (r.status === 401) return Auth.expired();
@@ -167,8 +168,8 @@
       : !Object.keys(SK).length ? '<p class="tnone">아직 기록이 쌓이는 중이에요. 영어·국어·교재 문제를 풀면 여기에 나타나요.</p>'
       : order.filter(k => SK[k]).map(k => subj(SK[k])).join('')}</section>`;
     const tbCard = kid !== 'inwoo' ? '' : `<section class="card dictcard" id="tbCard" style="margin-top:14px"><h3>📘 학원 영어 교재 <small class="logsub">불러오는 중…</small></h3></section>`;
-    $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
-    if (kid === 'inwoo') loadTextbook();
+    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    bindView(); if (kid === 'inwoo') loadTextbook();
     async function loadTextbook() {
       const box = $('tbCard'); if (!box) return;
       const r = await Auth.call('/api/parent/textbook');
@@ -216,6 +217,109 @@
     });
   }
 
+  // ── 학습 효과 · 숨은 목표 (보호자만) ──
+  let view = 'rec', fxDays = 28, fxMore = false;
+  const viewBar = () => `<div class="vseg"><button data-view="rec" aria-pressed="${view === 'rec'}">📋 이번 주 기록</button><button data-view="fx" aria-pressed="${view === 'fx'}">📈 학습 효과 · 🎯 숨은 목표</button></div>`;
+  const bindView = () => $('report').querySelectorAll('[data-view]').forEach(b => b.onclick = () => { if (view === b.dataset.view) return; view = b.dataset.view; loadReport(); });
+  const md = d => d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '';
+  const NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (svg, tag, a, txt) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; };
+  const SUBJ_C = { dict: '#ff7657', en: '#3e8ed0', math: '#7ab52b', ko: '#a06bd6', life: '#f2a93b', wise: '#2fa79a', story: '#d36aa6', nuri: '#8a6d5a', book: '#b38b6d' };
+  async function loadEffect(my) {
+    $('report').innerHTML = viewBar() + '<p class="tload">학습 효과를 계산하는 중… (집 컴퓨터에서 계산해요)</p>'; bindView();
+    const r = await Auth.call(`/api/parent/effect?user=${kid}&days=${fxDays}`);
+    if (my !== repSeq) return;
+    if (r.status === 401) return Auth.expired();
+    if (!r.ok) { $('report').innerHTML = viewBar() + `<p class="tload">${r.status === 503 ? '🖥️ 집 컴퓨터가 꺼져 있어서 계산하지 못했어요. 켜지면 다시 열어 주세요.' : '불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'}</p>`; bindView(); return; }
+    renderEffect(r);
+  }
+  function goalCard(g) {
+    const pc = g.progress, cls = { done: 'g', on_track: 'g', tight: 'y', behind: 'r' }[g.state] || 'n';
+    return `<div class="goal ${cls}" data-gid="${g.id}"><div class="gh"><b>${esc(g.title)}</b><span class="gst ${cls}">${esc(g.state_ko)}</span></div>
+      <div class="gbar"><i style="width:${pc}%"></i><span>${pc}%</span></div>
+      <div class="gdates"><span>목표 <b>${md(g.target_date)}</b>${g.status === 'active' ? ` · ${g.days_left >= 0 ? g.days_left + '일 남음' : -g.days_left + '일 지남'}` : ''}</span>
+        <span>${g.state === 'done' ? `달성 <b>${md((g.achieved_at || '').slice(0, 10))}</b>` : g.eta ? `예상 <b>${md(g.eta)}</b>` : '예상일은 기록이 더 쌓이면'}${g.per_day ? ` · 하루 +${g.per_day}%` : ''}</span></div>
+      <ul class="gcrit">${g.criteria.map(c => `<li class="${c.met ? 'ok' : ''}">${c.met ? '✓' : '○'} ${esc(c.label)} <small>${esc(c.value)}</small></li>`).join('')}</ul>
+      <p class="gplan">🤖 ${esc(g.plan.text)}</p>
+      ${g.status === 'active' ? `<div class="gact"><input type="date" value="${g.plan.suggest_date || g.target_date}"><button class="savebtn alt" data-gdate>목표일 바꾸기</button>${g.plan.suggest_date ? `<button class="savebtn" data-gsug="${g.plan.suggest_date}">${md(g.plan.suggest_date)}로 미루기</button>` : ''}<button class="gdrop" data-gdrop>그만두기</button></div>` : ''}</div>`;
+  }
+  function renderEffect(R) {
+    const K = R.kpi, dlt = K.acc_first != null && K.acc_last != null ? K.acc_last - K.acc_first : null, name = kid === 'inwoo' ? '인우' : '아인이';
+    const per = `<div class="fxtabs">${[[7, '1주'], [28, '4주'], [90, '3개월'], [0, '전체']].map(([d, t]) => `<button data-days="${d}" aria-pressed="${fxDays === d}">${t}</button>`).join('')}<span>${md(R.from)} ~ ${md(R.to)} · 처음 답만 세요</span></div>`;
+    const sum = `<div class="fxsum"><h5>🤖 한눈에 보기</h5>${R.summary.map(s => `<p>${esc(s)}</p>`).join('')}</div>`;
+    const kinds = kid === 'inwoo' ? [['mul_table', '곱셈구구', '단', 2, 9], ['dict_level', '받아쓰기 급수표', '급', 1, 30]] : [];
+    const today = R.to, plus = n => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
+    const goals = `<section class="card fxgoal"><h3>🎯 숨은 목표 <small class="logsub">아이 화면에는 절대 안 나와요 · 엔진이 이 목표에 맞춰 문제 비중을 조정해요</small></h3>
+      ${R.goals.length ? `<div class="goals">${R.goals.map(goalCard).join('')}</div>` : '<p class="tnone">아직 목표가 없어요. 아래 추천에서 고르거나 직접 정해 주세요.</p>'}
+      ${R.recommended.length ? `<h4 class="th4">엔진이 추천하는 다음 목표 <small class="logsub">지금까지의 기록과 속도로 계산했어요</small></h4><div class="grec">${R.recommended.map((x, i) => `<div class="rec" data-ri="${i}"><b>${esc(x.title)}</b><small>${esc(x.why)}</small><div><input type="date" value="${x.suggest_date}"><button class="savebtn">목표로 정하기</button></div></div>`).join('')}</div>` : ''}
+      ${kinds.length ? `<details class="gman"><summary>직접 정하기</summary><div class="dlist"><select id="gKind">${kinds.map(k => `<option value="${k[0]}">${k[1]}</option>`).join('')}</select><input id="gNum" type="number" min="1" max="30" value="5"><span id="gUnit">단</span><input id="gDate" type="date" value="${plus(21)}"><button class="savebtn" id="gAdd">목표 추가</button></div></details>` : ''}
+      <p class="tnone">마스터 기준: 서로 다른 날 3번 90% 이상 · 최근 20문제 90% 이상 · 처음 잘한 날부터 7일 뒤에도 기억. 하루 반짝 잘한 것으로는 달성이 안 돼요.</p></section>`;
+    const kpis = `<div class="kpis"><div class="card kpi"><div class="l">처음에 맞힌 비율</div><div class="v">${K.acc_last ?? '-'}${K.acc_last != null ? '%' : ''}${dlt != null && K.answers >= 15 ? `<small class="${dlt < 0 ? 'dn' : ''}">${dlt >= 0 ? '▲' : '▼'} ${Math.abs(dlt)}%p</small>` : ''}</div><div class="d">기간 처음 ${K.acc_first ?? '-'}% → 최근</div></div>
+      <div class="card kpi"><div class="l">넘어선 것</div><div class="v">${K.wins}<small style="color:#9a7a66">개</small></div><div class="d">여러 번 틀리다 다시 맞힌 기능</div></div>
+      <div class="card kpi"><div class="l">엔진이 판단·조정한 횟수</div><div class="v">${K.engine_changes}<small style="color:#9a7a66">번</small></div><div class="d">도움 단계 · 단계 이동 · 쪼개 보기 · 목표</div></div>
+      <div class="card kpi"><div class="l">푼 문제 / 공부한 날 <small>(받아쓰기는 어절)</small></div><div class="v">${K.answers}<small style="color:#9a7a66">/ ${K.active_days}일</small></div><div class="d">지금 도와주는 중 ${K.weak_now}개</div></div></div>`;
+    const wins = R.wins.length ? `<div class="hero"><h2>🏆 ${name}가 <em>넘어선 것</em></h2><span>틀리던 문제를 엔진이 바꿔 다시 냈을 때 맞힌 기능</span></div><div class="wins">${R.wins.slice(0, 8).map(w => `<div class="win ${w.status === 'strong' ? '' : 'prog'}"><span class="badge">${w.status === 'strong' ? '넘어섰어요 🎉' : '거의 다 왔어요'}</span>
+      <h4>${esc(w.label)}</h4><small class="wsub">${esc(w.subject_ko)}</small><div class="ba"><s>✗ ${w.wrong_before}번</s><i>→</i><em>✓ ${w.right_after}/${w.after_total}</em></div>
+      <ol>${w.story.map(s => `<li>${esc(s)}</li>`).join('')}</ol><div class="ok">${w.status === 'strong' ? '✓ 지금 상태: 잘함' : '◐ 아직 연습 중 · 엔진이 계속 조금씩 내요'} · ${w.days}일 걸림</div></div>`).join('')}</div>`
+      : `<section class="card" style="margin-bottom:14px"><h3>🏆 넘어선 것</h3><p class="tnone">아직 이 기간에 '여러 번 틀리다 다시 맞힌' 기능이 없어요. 기록이 쌓이면 여기에 이야기로 나와요.</p></section>`;
+    const weak = R.weak_now.length ? `<section class="card"><h3>🩹 지금 도와주는 중 <small class="logsub">엔진이 이렇게 내고 있어요</small></h3>${R.weak_now.map(w => `<div class="err"><span>${esc(w.label)} <small>${esc(w.subject_ko)} · 맞힘 ${w.acc ?? '-'}%</small><br><small class="wdo">→ ${esc(w.doing)}</small></span></div>`).join('')}</section>` : '';
+    const SG = R.signals, sig = `<section class="card"><h3>⏱️ 고민한 모습 <small class="logsub">처음 누를 때까지 · 아이에게는 안 보여요</small></h3>${!SG.available ? '<p class="tnone">아직 기록이 없어요. 새 화면에서 문제를 풀면 쌓여요.</p>'
+      : `<div class="stats"><div class="stat"><small>도움 없이 푼 비율</small><b>${SG.help_free_pct ?? '-'}<i>%</i></b></div><div class="stat"><small>손 실수 (바로 고침)</small><b>${SG.slips}<i>번</i></b></div><div class="stat"><small>진짜 틀림</small><b>${SG.real_wrong}<i>번</i></b></div></div><svg viewBox="0 0 560 150" id="fxSig"></svg>`}</section>`;
+    const journal = `<section class="card"><h3>📝 엔진의 판단 일지 <small class="logsub">무엇을 보고 어떻게 바꿨는지 · 최신순</small></h3>${R.journal.length ? `<div class="tl">${R.journal.slice(0, fxMore ? 60 : 12).map(j => `<div class="ev ${{ level: 'adj', adjust: 'adj', judge: 'ai', diagnose: 'ai', goal: 'goal' }[j.kind] || 'ai'}"><div class="h"><b>${{ level: '단계 이동', adjust: '도움 조정', judge: '엔진 판단', diagnose: '쪼개 보기', goal: '목표' }[j.kind] || '기록'}</b>${md(j.day)}${j.subject_ko ? ' · ' + esc(j.subject_ko) : ''}</div><p>${esc(j.text)}</p></div>`).join('')}</div>${!fxMore && R.journal.length > 12 ? '<button class="savebtn alt" id="fxMore">더 보기</button>' : ''}` : '<p class="tnone">아직 판단 기록이 없어요. 이번 업데이트부터 한 줄씩 쌓여요.</p>'}</section>`;
+    const charts = `<div class="g2"><section class="card"><h3>📊 과목별 처음 답 정답률 <small class="logsub">주별</small></h3><div class="legend">${R.weekly.series.map(s => `<span><i style="background:${SUBJ_C[s.subject] || '#999'}"></i>${esc(s.subject_ko)}</span>`).join('')}</div><svg viewBox="0 0 560 230" id="fxWeek"></svg></section>
+      <section class="card"><h3>🧭 지금 기능 상태 <small class="logsub">과목별 · 낱말 하나하나는 빼고</small></h3><div class="legend"><span><i style="background:#7ab52b"></i>잘함</span><span><i style="background:#f2c14e"></i>연습 중</span><span><i style="background:#ff7657"></i>도움 필요</span><span><i style="background:#e7ddd4"></i>아직 적음</span></div><svg viewBox="0 0 560 230" id="fxStack"></svg></section></div>
+      <div class="g2"><section class="card"><h3>🧠 며칠 뒤 다시 풀었을 때 <small class="logsub">같은 기능을 다시 만났을 때 맞힌 비율</small></h3><svg viewBox="0 0 560 190" id="fxRet"></svg></section>
+      <section class="card"><h3>📅 날마다 푼 문제 <small class="logsub">빈 날 = 쉬었거나 집 컴퓨터가 꺼진 날</small></h3><svg viewBox="0 0 560 190" id="fxDays"></svg></section></div>
+      ${R.dict_rules.length ? `<section class="card" style="margin-top:14px"><h3>✏️ 받아쓰기 규칙별 <small class="logsub">이 기간 앞 절반 → 뒤 절반 맞힌 비율</small></h3><div class="legend"><span><i style="background:#ffc9ba"></i>앞 절반</span><span><i style="background:#7ab52b"></i>뒤 절반</span></div><svg viewBox="0 0 560 ${20 + R.dict_rules.length * 30}" id="fxRules"></svg></section>` : ''}`;
+    $('report').innerHTML = viewBar() + per + sum + goals + kpis + wins + `<div class="g2">${journal}<div>${weak}${sig}</div></div>` + charts
+      + `<p class="tnone" style="margin-top:12px">※ 엔진 문제에서 처음에 맞힌 비율로 본 집 공부 기록이에요. 오른 것이 꼭 엔진 덕분이라고 단정할 수는 없어요 (학교·학원 수업도 함께 영향을 줘요).</p>`;
+    bindView(); drawFx(R);
+    $('report').querySelectorAll('[data-days]').forEach(b => b.onclick = () => { fxDays = +b.dataset.days; loadReport(); });
+    if ($('fxMore')) $('fxMore').onclick = () => { fxMore = true; renderEffect(R); };
+    const act = async (opt, ok) => { const r = await Auth.call('/api/parent/goals', opt); if (r.status === 401) return Auth.expired();
+      if (!r.ok) { toast(r.status === 503 ? '집 컴퓨터가 꺼져 있어서 저장하지 못했어요' : r.status === 409 ? '이미 같은 목표가 있어요' : '저장하지 못했어요'); return; } toast(ok); loadReport(); };
+    $('report').querySelectorAll('.goal').forEach(el => { const id = el.dataset.gid, inp = el.querySelector('input[type=date]');
+      el.querySelector('[data-gdate]')?.addEventListener('click', () => act({ method: 'PUT', body: { id, target_date: inp.value } }, `목표일을 ${md(inp.value)}로 바꿨어요`));
+      el.querySelector('[data-gsug]')?.addEventListener('click', e => act({ method: 'PUT', body: { id, target_date: e.target.dataset.gsug } }, `목표일을 ${md(e.target.dataset.gsug)}로 미뤘어요`));
+      el.querySelector('[data-gdrop]')?.addEventListener('click', () => { if (confirm('이 목표를 그만둘까요? (기록은 남아요)')) act({ method: 'PUT', body: { id, status: 'dropped' } }, '목표를 내려놓았어요'); }); });
+    $('report').querySelectorAll('.rec').forEach(el => el.querySelector('button').onclick = () => { const x = R.recommended[+el.dataset.ri];
+      act({ method: 'POST', body: { user: kid, kind: x.kind, param: x.param, target_date: el.querySelector('input').value } }, `'${x.title}' 목표를 정했어요`); });
+    if ($('gAdd')) { $('gKind').onchange = () => { $('gUnit').textContent = $('gKind').value === 'mul_table' ? '단' : '급'; };
+      $('gAdd').onclick = () => act({ method: 'POST', body: { user: kid, kind: $('gKind').value, param: String($('gNum').value), target_date: $('gDate').value } }, '목표를 추가했어요'); }
+  }
+  function drawFx(R) {
+    const W = 560;
+    const wk = $('fxWeek'); if (wk) { const H = 230, L = 40, B = 24, T = 10, xs = R.weekly.weeks, n = Math.max(2, xs.length), X = i => xs.length === 1 ? (L + W - 20) / 2 : L + (W - L - 20) * i / (n - 1), Y = v => T + (H - T - B) * (1 - v / 100);
+      [0, 25, 50, 75, 100].forEach(v => { svgEl(wk, 'line', { x1: L, x2: W - 8, y1: Y(v), y2: Y(v), stroke: '#f1dfd2', 'stroke-dasharray': '3 4' }); svgEl(wk, 'text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11 }, v + '%'); });
+      xs.forEach((w, i) => svgEl(wk, 'text', { x: X(i), y: H - 6, 'text-anchor': 'middle', 'font-size': 12 }, md(w) + '주'));
+      R.weekly.series.forEach(s => { const c = SUBJ_C[s.subject] || '#999', p = s.values.map((v, i) => v == null ? null : [X(i), Y(v)]);
+        svgEl(wk, 'path', { d: p.filter(Boolean).map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join(' '), fill: 'none', stroke: c, 'stroke-width': 3, 'stroke-linecap': 'round' });
+        p.forEach((q, i) => q && (svgEl(wk, 'circle', { cx: q[0], cy: q[1], r: 4.2, fill: '#fff', stroke: c, 'stroke-width': 2.5 }), svgEl(wk, 'title', {}, `${s.subject_ko} ${s.values[i]}%`))); });
+      if (!xs.length) svgEl(wk, 'text', { x: W / 2, y: 120, 'text-anchor': 'middle', 'font-size': 13 }, '이 기간 기록이 없어요'); }
+    const st = $('fxStack'); if (st) { const rows = R.status_stack.filter(s => s.strong + s.practicing + s.needs_support + s.new > 0);
+      rows.forEach((s, i) => { const y = 12 + i * 34, L = 96, w = W - L - 50, tot = s.strong + s.practicing + s.needs_support + s.new; let x = L;
+        svgEl(st, 'text', { x: L - 8, y: y + 16, 'text-anchor': 'end', 'font-size': 13, style: 'fill:#47291d' }, s.subject_ko);
+        [['#7ab52b', s.strong], ['#f2c14e', s.practicing], ['#ff7657', s.needs_support], ['#e7ddd4', s.new]].forEach(([c, v]) => { if (!v) return; const ww = w * v / tot;
+          svgEl(st, 'rect', { x, y, width: ww, height: 22, fill: c, rx: 3 }); if (ww > 18) svgEl(st, 'text', { x: x + ww / 2, y: y + 15, 'text-anchor': 'middle', 'font-size': 12, style: 'fill:#fff;font-family:Jua' }, v); x += ww; });
+        svgEl(st, 'text', { x: W - 4, y: y + 16, 'text-anchor': 'end', 'font-size': 12 }, tot + '개'); });
+      st.setAttribute('viewBox', `0 0 560 ${Math.max(60, 20 + rows.length * 34)}`); if (!rows.length) svgEl(st, 'text', { x: W / 2, y: 36, 'text-anchor': 'middle', 'font-size': 13 }, '아직 기록이 없어요'); }
+    const rt = $('fxRet'); if (rt) R.retention.forEach((b, i) => { const x = 70 + i * 160, h = b.pct == null ? 0 : 130 * b.pct / 100;
+      if (b.pct != null) { svgEl(rt, 'rect', { x, y: 150 - h, width: 90, height: h, rx: 6, fill: '#7ab52b', opacity: .4 + i * .25 }); svgEl(rt, 'text', { x: x + 45, y: 142 - h, 'text-anchor': 'middle', 'font-size': 15, style: 'font-family:Jua;fill:#47291d' }, b.pct + '%'); }
+      else { svgEl(rt, 'rect', { x, y: 60, width: 90, height: 90, rx: 6, fill: 'none', stroke: '#e6cbb9', 'stroke-dasharray': '4 4' }); svgEl(rt, 'text', { x: x + 45, y: 110, 'text-anchor': 'middle', 'font-size': 12 }, '아직'); }
+      svgEl(rt, 'text', { x: x + 45, y: 172, 'text-anchor': 'middle', 'font-size': 13 }, b.gap + ' 뒤' + (b.n ? ` (${b.n})` : '')); });
+    const dy = $('fxDays'); if (dy) { const d = R.daily, n = d.length, bw = (W - 30) / n, mx = Math.max(10, ...d.map(x => x.n));
+      d.forEach((x, i) => { const h = 140 * x.n / mx; if (x.n) { svgEl(dy, 'rect', { x: 15 + i * bw, y: 150 - h, width: Math.max(2, bw - 3), height: h, rx: 2, fill: x.n >= mx * .6 ? '#ff9b80' : '#ffd2c4' }); svgEl(dy, 'title', {}, `${md(x.day)} ${x.n}문제`); } });
+      svgEl(dy, 'text', { x: 15, y: 172, 'font-size': 12 }, md(d[0]?.day)); svgEl(dy, 'text', { x: W - 15, y: 172, 'text-anchor': 'end', 'font-size': 12 }, md(d[n - 1]?.day)); svgEl(dy, 'text', { x: W - 15, y: 14, 'text-anchor': 'end', 'font-size': 11 }, `가장 많이 ${mx}문제`); }
+    const ru = $('fxRules'); if (ru) R.dict_rules.forEach((r, i) => { const y = 8 + i * 30, L = 118, w = 360;
+      svgEl(ru, 'text', { x: L - 10, y: y + 14, 'text-anchor': 'end', 'font-size': 13, style: 'fill:#47291d' }, r.label);
+      svgEl(ru, 'rect', { x: L, y, width: w * (r.before || 0) / 100, height: 10, rx: 4, fill: '#ffc9ba' }); svgEl(ru, 'rect', { x: L, y: y + 12, width: w * (r.after || 0) / 100, height: 10, rx: 4, fill: '#7ab52b' });
+      svgEl(ru, 'text', { x: L + w * (r.before || 0) / 100 + 6, y: y + 9, 'font-size': 11 }, r.before + '%'); svgEl(ru, 'text', { x: L + w * (r.after || 0) / 100 + 6, y: y + 21, 'font-size': 11, style: 'fill:#4f7a1f' }, r.after + '%');
+      const dd = (r.after || 0) - (r.before || 0); svgEl(ru, 'text', { x: 556, y: y + 17, 'text-anchor': 'end', 'font-size': 13, style: 'font-family:Jua;fill:' + (dd >= 10 ? '#5f9a1d' : dd <= -10 ? '#c2401f' : '#b38b6d') }, dd >= 10 ? '▲' + dd + '%p' : dd <= -10 ? '▼' + (-dd) + '%p' : '비슷'); });
+    const sg = $('fxSig'); if (sg && R.signals.weekly_median_sec?.length) { const ws = R.signals.weekly_median_sec, mx = Math.max(5, ...ws.map(w => w.sec)), bw = Math.min(90, (W - 60) / ws.length);
+      ws.forEach((w, i) => { const h = 100 * w.sec / mx, x = 40 + i * (bw + 10); svgEl(sg, 'rect', { x, y: 120 - h, width: bw, height: h, rx: 5, fill: '#a06bd6', opacity: .55 }); svgEl(sg, 'text', { x: x + bw / 2, y: 114 - h, 'text-anchor': 'middle', 'font-size': 12 }, w.sec + '초'); svgEl(sg, 'text', { x: x + bw / 2, y: 140, 'text-anchor': 'middle', 'font-size': 11 }, md(w.week) + '주'); });
+      svgEl(sg, 'text', { x: 0, y: 12, 'font-size': 11 }, '주별 처음 누르기까지 걸린 시간 (가운데 값)'); }
+  }
+
   // ── 출제위원: 그림 요청함 · 승인 · 그림 창고 ──
   const KIND = { object: ['보기 그림', '#eef7e4', '#3f6e1d'], face: ['표정', '#fff4d6', '#8a5a00'], character: ['캐릭터', '#e3f0ff', '#2f5fa8'], scene: ['장면 삽화', '#efe6fa', '#6a4fa0'] };
   const kindTag = k => `<span class="ktag" style="background:${KIND[k]?.[1]};color:${KIND[k]?.[2]}">${KIND[k]?.[0] || k}</span>`;
@@ -244,8 +348,8 @@
       ${objReq.length > 1 ? `<div class="sheetbar"><span>보기 그림·표정은 여러 개를 골라 <b>한 장에 같이</b> 만들 수 있어요 (최대 9개)</span><button class="savebtn" id="sheetGo" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}개 한 장으로 만들기</button></div>` : ''}
       ${lib.reqs.length ? lib.reqs.map(r => `<div class="req" data-id="${r.request_id}">
         ${(r.kind === 'object' || r.kind === 'face') && objReq.length > 1 ? `<input type="checkbox" class="pick" ${picked.has(r.request_id) ? 'checked' : ''} aria-label="한 장에 같이 만들기">` : '<span></span>'}
-        <div><b>${esc(r.label)}</b><p>${kindTag(r.kind)} 문제 ${r.need_count}개가 기다려요${r.contexts?.length ? ' · ' + esc(r.contexts.slice(-2).join(', ')) : ''}${r.avoid ? ` · 정답(${esc(r.avoid)})이 드러나지 않게` : ''}${r.waiting_review ? ' · <em>올린 그림 승인 대기</em>' : ''}</p></div>
-        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><label class="up">⬆️ 그림 올리기<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')
+        <div>${r.preview ? `<a href="#" class="qlink" data-act="prev" title="이 그림이 들어갈 문제 미리 보기">🔍 ${esc(r.label)}</a>` : `<b>${esc(r.label)}</b>`}<p>${kindTag(r.kind)} 문제 ${r.need_count}개가 기다려요${r.contexts?.length ? ' · ' + esc(r.contexts.slice(-2).join(', ')) : ''}${r.avoid ? ` · 정답(${esc(r.avoid)})이 드러나지 않게` : ''}${r.waiting_review ? ' · <em>올린 그림 승인 대기</em>' : ''}</p></div>
+        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><button data-act="paste" class="pastebtn" title="ChatGPT에서 '이미지 복사'한 그림을 바로 붙여 넣어요">📥 붙여넣기</button><label class="up">⬆️ 파일<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')
         : '<p class="tnone">기다리는 요청이 없어요. 문제를 풀다가 그림이 필요하면 여기에 자동으로 쌓여요.</p>'}
     </section>
     <section class="card" style="margin-top:14px"><h3>✅ 승인 기다리는 그림 <small class="logsub">${lib.checklist.map(esc).join(' · ')}</small></h3>
@@ -270,7 +374,11 @@
     $('author').querySelectorAll('.req').forEach(row => {
       const r = lib.reqs.find(x => x.request_id === row.dataset.id);
       row.querySelector('.pick')?.addEventListener('change', e => { e.target.checked ? picked.size < 9 ? picked.add(r.request_id) : (e.target.checked = false, toast('한 장에는 9개까지예요')) : picked.delete(r.request_id); const b = $('sheetGo'); if (b) { b.disabled = !picked.size; b.textContent = `선택한 ${picked.size}개 한 장으로 만들기`; } });
-      row.querySelector('[data-act=copy]').onclick = () => copy(r.prompt);
+      row.querySelector('[data-act=copy]').onclick = () => { pasteTo = r; copy(r.prompt); markPaste(); };
+      row.querySelector('[data-act=paste]').onclick = () => { pasteTo = r; markPaste(); pasteFromClipboard(r); };
+      row.querySelector('[data-act=prev]')?.addEventListener('click', e => { e.preventDefault(); previewQ(r); });
+      row.ondragover = e => { e.preventDefault(); row.classList.add('drop'); }; row.ondragleave = () => row.classList.remove('drop');
+      row.ondrop = e => { e.preventDefault(); row.classList.remove('drop'); const f = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith('image/')); if (f) upload('/assets', { request_id: r.request_id }, f); };
       row.querySelector('[data-act=dismiss]').onclick = async () => { if (!confirm(`"${r.label}" 요청을 지울까요? 이 그림은 만들지 않아요.`)) return; await L(`/requests/${r.request_id}/dismiss`, { method: 'POST' }); renderAuthor(); };
       row.querySelector('[data-act=up]').onchange = async e => { const f = e.target.files[0]; if (!f) return; await upload('/assets', { request_id: r.request_id }, f); };
     });
@@ -281,17 +389,61 @@
       toast(r.asset ? (b.dataset.act === 'approve' ? '승인했어요. 이제 문제에 들어가요' : '다시 만들기로 했어요') : '저장하지 못했어요'); renderAuthor();
     }));
   }
+  // ── 그림 붙여넣기: 프롬프트를 복사한 요청(또는 📥를 누른 요청)에 Ctrl+V / ⌘V 로 바로 올림 ──
+  let pasteTo = null;
+  const markPaste = () => $('author')?.querySelectorAll('.req').forEach(x => x.classList.toggle('pasteon', !!pasteTo && x.dataset.id === pasteTo.request_id));
+  const asFile = (blob, r) => new File([blob], `${r.label.slice(0, 20)}.${(blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: blob.type || 'image/png' });
+  async function pasteFromClipboard(r) {
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const t = it.types.find(x => x.startsWith('image/'));
+        if (t) return upload('/assets', { request_id: r.request_id }, asFile(await it.getType(t), r));
+      }
+      toast('복사된 그림이 없어요. ChatGPT 그림에서 "이미지 복사"를 먼저 눌러 주세요');
+    } catch { pasteBox(r); }   // 아이패드 사파리 등: 붙여넣기 칸을 띄움
+  }
+  function pasteBox(r) {
+    const bg = document.createElement('div'); bg.className = 'modalbg open';
+    bg.innerHTML = `<div class="modal pastem"><button class="close" aria-label="닫기">✕</button><h2>📥 <em>${esc(r.label)}</em> 그림 붙여넣기</h2>
+      <p class="sub">아래 칸을 길게 누르고 <b>붙여넣기</b>를 고르세요 (컴퓨터는 Ctrl+V · ⌘V)</p><div class="pastezone" contenteditable="true" aria-label="여기에 붙여넣기"></div></div>`;
+    document.body.append(bg);
+    const close = () => bg.remove(), z = bg.querySelector('.pastezone');
+    bg.querySelector('.close').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
+    z.focus();
+    z.addEventListener('paste', e => { const f = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/'))?.getAsFile();
+      e.preventDefault(); if (!f) return toast('복사된 그림이 없어요'); close(); upload('/assets', { request_id: r.request_id }, asFile(f, r)); });
+  }
+  document.addEventListener('paste', e => {
+    if (!pasteTo || $('tab-author')?.hidden || document.querySelector('.pastem') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+    const f = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/'))?.getAsFile();
+    if (!f) return; e.preventDefault(); upload('/assets', { request_id: pasteTo.request_id }, asFile(f, pasteTo));
+  });
+  // 장면 삽화: 이 그림이 들어갈 문제를 아이 화면처럼 미리 보기
+  function previewQ(r) {
+    const p = r.preview, bg = document.createElement('div'); bg.className = 'modalbg open';
+    bg.innerHTML = `<div class="modal qprev"><button class="close" aria-label="닫기">✕</button><h2>🔍 <em>${esc(p.subject || '')}</em> ${esc(p.title || '')}</h2>
+      <p class="sub">이 그림이 들어갈 문제예요 · 그림은 지문 위에 들어가요${r.avoid ? ` · 정답(${esc(r.avoid)})이 그림에 드러나면 안 돼요` : ''}</p>
+      <div class="qpic">🖼️ 여기에 그림</div>${p.passage ? `<div class="qpass">${esc(p.passage)}</div>` : ''}<h3>${esc(p.prompt || '')}</h3>
+      ${(p.choices || []).length ? `<div class="qch">${p.choices.map(c => `<span class="${p.answer != null && String(c) === String(p.answer) ? 'ans' : ''}">${esc(c)}</span>`).join('')}</div>` : '<p class="sub">말해 보는 문제예요</p>'}
+      <div class="enbtns"><button class="b1" data-x="copy">📋 프롬프트 복사</button><button class="b2" data-x="paste">📥 그림 붙여넣기</button></div></div>`;
+    document.body.append(bg);
+    const close = () => bg.remove();
+    bg.querySelector('.close').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
+    bg.querySelector('[data-x=copy]').onclick = () => { pasteTo = r; copy(r.prompt); markPaste(); };
+    bg.querySelector('[data-x=paste]').onclick = () => { close(); pasteTo = r; markPaste(); pasteFromClipboard(r); };
+  }
   const fileB64 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
   async function upload(path, extra, f) {
     if (f.size > 15 * 1024 * 1024) return toast('15MB보다 작은 그림을 올려 주세요');
     toast('올리는 중…');
     const r = await L(path, { method: 'POST', body: { image_base64: await fileB64(f), ...extra } });
     if (r.status === 401) return Auth.expired();
+    if (!(r.error || r.detail)) pasteTo = null;
     toast(r.error || r.detail ? `올리지 못했어요 ${typeof r.detail === 'string' ? '· ' + r.detail : ''}` : (r.notice || '올렸어요. 아래에서 승인해 주세요'));
     renderAuthor();
   }
   function copy(t) {
-    (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('프롬프트를 복사했어요. ChatGPT에 붙여 넣으세요'),
+    (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('프롬프트를 복사했어요. ChatGPT 그림에서 "이미지 복사" 후 여기서 Ctrl+V(⌘V) 하면 바로 올라가요'),
       () => { const ta = document.createElement('textarea'); ta.value = t; document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('프롬프트를 복사했어요'); });
   }
   async function sheetFlow() {
@@ -315,6 +467,7 @@
 
   function gate() { $('pApp').hidden = true; $('pGate').hidden = false; }
   $('pGateBtn').onclick = () => Auth.login();
+  $('pGateOut').onclick = () => { location.href = '/'; };
   function onAuth() {
     if (!Auth.isReady()) return;
     if (Auth.isParent()) { $('pGate').hidden = true; $('pApp').hidden = false; openTab(tab, true); if (tab !== 'author') loadBadge(); }

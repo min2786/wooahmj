@@ -916,6 +916,7 @@
     else { $('gate').hidden = false; if (!$('quiz').hidden) { q = null; $('quiz').hidden = true; $('app').hidden = false; } if (!$('nuri').hidden) { nu = null; $('nuri').hidden = true; $('app').hidden = false; } $('done').hidden = true; $('engCard').hidden = true; em = null; }
   }
   $('gateBtn').onclick = () => Auth.login();
+  $('gateOut').onclick = () => { location.href = '/'; };
   document.addEventListener('wooah:auth', onAuth);
   document.addEventListener('keydown', e => {
     if ($('quiz').hidden || !$('done').hidden || document.querySelector('.modalbg.open')) return;

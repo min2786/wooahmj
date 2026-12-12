@@ -492,12 +492,17 @@ async function buildCourse(env, u, n) {
       const fresh = list.map(x => x[0]).find(x => pc(x) < 3) || list.map(x => x[0]).sort((a, b) => pc(a) - pc(b))[0];
       const unit = w || d || fresh, t = list.find(x => x[0] === unit);
       return { kind: 'play', key: `${subj}.${unit}`, title: `${PLAY_SUBJ[subj][0]} · ${t[1]}`, icon: t[2], tag: w ? 'ch' : tagNew, label: w ? '다시 해 봐요' : d ? '복습할 때가 됐어요' : '매일 ' + PLAY_SUBJ[subj][0], sub: '6문제' }; };
-    slots.push(ainSlot('read', 'nw'), ainSlot('num', 'nw'));
+    slots.push(ainSlot('read', 'nw'));
+    // 한글 쓰기: 모음을 어느 정도 하면 자음으로 (끝낸 모음 세트 8개 = 글자마다 2~3번)
+    const wv = (await env.DB.prepare("SELECT COUNT(*) AS n FROM engine_sets WHERE user_id = ? AND kind = 'write' AND finished_at IS NOT NULL AND meta LIKE '%w_vowel%'").bind(u.id).first())?.n || 0;
+    const wu = WRITE_UNITS[wv >= 8 ? 1 : 0];
+    slots.push({ kind: 'write', key: wu[0], title: `한글 쓰기 · ${wu[1]}`, icon: wu[2], tag: 'nw', label: '매일 한글 쓰기', sub: '3글자 · 펜으로' });
+    slots.push(ainSlot('num', 'nw'));
     // 영어는 매일 (약한 단원 → 복습할 때 → 좋아하는 단원), 이야기 듣기도 매일 (4칸)
     const ew = recOf(sum, 'en', 'weak'), ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), sw = recOf(sum, 'story', 'weak');
-    slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
+    // 넷째 칸: 영어와 이야기 듣기를 하루씩 번갈아 (놀이는 자유 공부로)
     if (sw || kstDay().slice(-1) % 2) slots.push({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag: sw ? 'ch' : 'lk', label: sw ? '다시 해 봐요' : '이야기 듣기', sub: '듣고 그림 고르기' });
-    else slots.push({ kind: 'nuri', key: null, title: '놀이 · 오늘의 놀이', icon: '🎈', tag: 'lk', label: '엄마·아빠랑 하나', sub: '덜 해 본 영역' });
+    else slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
   } else {
     // 0) 매일 받아쓰기 (5문장)
     slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: '매일 받아쓰기', sub: '듣고 공책에 써요' });
@@ -611,6 +616,7 @@ const NUM_UNITS = [['n_count', '세어 보기 (10개씩 묶어)', '🔢'], ['n_o
 const PLAY_SUBJ = { life: ['생활 수학', LIFE_UNITS], wise: ['슬기로운 생활', WISE_UNITS], story: ['이야기 듣기', [['stories', '이야기 듣기', '📚']]],
   read: ['한글 읽기', READ_UNITS], num: ['수 놀이', NUM_UNITS] };
 const AIN_PLAY = new Set(['story', 'read', 'num']);
+const WRITE_UNITS = [['w_vowel', '모음 쓰기: ㅏ ㅑ ㅓ ㅕ …', '✏️'], ['w_cons', '자음 쓰기: ㄱ ㄴ ㄷ ㄹ …', '🖍️']];
 function playUnits(subj, sum) {
   const s = sum?.subjects?.[subj], recs = s?.recommended_units || [];
   return PLAY_SUBJ[subj][1].map(([unit, title, icon]) => ({ unit, title, icon, rec: recs.includes(unit) ? ((s.units[unit]?.weak || 0) ? 'weak' : 'due') : null }));
@@ -685,7 +691,8 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (u.id === 'ain') {
       const done = await env.DB.prepare('SELECT COUNT(*) AS n FROM nuri_log WHERE user_id = ? AND done_at >= ?').bind(u.id, KST_MIDNIGHT()).first();
       const sumA = await skillSummary(env, u.id);
-      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id, sumA), story: playUnits('story', sumA), read: playUnits('read', sumA), num: playUnits('num', sumA) });
+      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id, sumA), story: playUnits('story', sumA), read: playUnits('read', sumA), num: playUnits('num', sumA),
+        write: WRITE_UNITS.map(([unit, title, icon]) => ({ unit, title, icon })) });
     }
     let levels = {};
     try {
@@ -840,7 +847,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
 
   // ── 세트 마치기 (수학·국어 공통: 기록, 도장, 포인트) ──
   if (path === '/api/engine/finish' && m === 'POST') {
-    const b = await body(req), pre = String(b.set || '').slice(0, 2), kind = { k_: 'kor', e_: 'eng', d_: 'dict', p_: 'play' }[pre] || 'math';
+    const b = await body(req), pre = String(b.set || '').slice(0, 2), kind = { k_: 'kor', e_: 'eng', d_: 'dict', p_: 'play', w_: 'write' }[pre] || 'math';
     const set = await loadSet(env, u, b.set, kind);
     if (!set) return json({ error: 'no_set' }, 404);
     const keys = kind === 'math' ? set.items.map(x => x.qid) : set.items.map((_, i) => String(i));   // 국어·영어·받아쓰기·놀이는 순서 번호
@@ -849,9 +856,9 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const total = kind === 'dict' ? keys.reduce((a, k) => a + set.results[k].n, 0) : set.items.length;
     const correct = kind === 'dict' ? keys.reduce((a, k) => a + set.results[k].c, 0) : keys.filter(k => set.results[k] === 1).length, stars = starsFor(correct, total);
     const seconds = Math.max(0, Math.min(3600, Math.round(Number(b.seconds) || 0)));
-    const book = kind === 'play' ? 'e-' + set.meta.subject : { math: 'e-math', kor: 'e-kor', eng: 'e-eng', dict: 'e-dict' }[kind];
+    const book = kind === 'play' ? 'e-' + set.meta.subject : { math: 'e-math', kor: 'e-kor', eng: 'e-eng', dict: 'e-dict', write: 'e-write' }[kind];
     const title = kind === 'math' ? `맞춤 수학 · ${MATH_TOPICS[set.meta.topic]}` : kind === 'kor' ? `맞춤 국어 · ${set.meta.title}` : kind === 'dict' ? `받아쓰기 · ${set.meta.title}`
-      : kind === 'play' ? `${PLAY_SUBJ[set.meta.subject][0]} · ${set.meta.title}` : `영어 놀이 · ${set.meta.title}`;
+      : kind === 'play' ? `${PLAY_SUBJ[set.meta.subject][0]} · ${set.meta.title}` : kind === 'write' ? `한글 쓰기 · ${set.meta.title}` : `영어 놀이 · ${set.meta.title}`;
     const first = !set.finished_at;
     if (first) {
       const wrong = JSON.stringify(kind === 'dict' ? set.items.filter((x, i) => set.results[keys[i]].c < set.results[keys[i]].n).map(x => x.text)
@@ -872,6 +879,31 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
     return json({ ok: true, stars, correct, total, title, fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null,
       points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
+  }
+
+  // ── 아인 한글 쓰기 (펜으로 쓰고 아이패드에서 바로 판단, 엔진은 기록·보관함) ──
+  if (path === '/api/engine/write/start' && m === 'POST') {
+    const b = await body(req), unit = String(b.unit || '');
+    if (u.id !== 'ain' || !WRITE_UNITS.some(x => x[0] === unit)) return json({ error: 'bad_request' }, 400);
+    const gate = await courseGate(env, u, 'write', unit); if (gate) return gate;
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/write/generate', { profile_id: pid, unit, count: 3 }); }
+    catch (e) { return engineErr(e); }
+    if (!res.ok || !res.d.items?.length) return json({ error: 'engine_refused' }, 422);
+    const id = 'w_' + randomHex(10);
+    await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'write',
+      JSON.stringify({ unit, title: res.d.title }), JSON.stringify(res.d.items.map(x => ({ prompt: x.char, answer: x.char })))).run();
+    return json({ set: id, unit, title: res.d.title, icon: res.d.icon, items: res.d.items });
+  }
+  if (path === '/api/engine/write/result' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'write'), i = Number(b.i);
+    if (!set || set.finished_at || !set.items[i]) return json({ error: 'no_set' }, 404);
+    const stage = String(b.stage || ''), errors = (Array.isArray(b.errors) ? b.errors : []).map(String).slice(0, 6);
+    const strokes = (Array.isArray(b.strokes) ? b.strokes : []).slice(0, 12).map(st => (Array.isArray(st) ? st : []).slice(0, 60).map(p => [Number(p[0]) || 0, Number(p[1]) || 0]));
+    ctx?.waitUntil(engineJson(env, u.id, '/api/v1/write/record', { profile_id: pid, unit: set.meta.unit, ch: set.items[i].answer, stage, ok: !!b.ok,
+      errors, peek: !!b.peek, first: !!b.first, strokes }, 8000).catch(() => {}));
+    if (b.done && set.results[i] === undefined) { set.results[i] = b.ok && !b.helped ? 1 : 0; await saveResults(env, set).run(); }
+    return json({ ok: true });
   }
 
   // ── 영어 놀이 (두 아이 모두, 정식 교과 전 듣기·그림 놀이) ──

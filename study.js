@@ -380,6 +380,7 @@
     if (x.kind === 'eng') return startEng(x.key, btn);
     if (x.kind === 'nuri') return startNuri(btn);
     if (x.kind === 'dict') return startDict(btn);
+    if (x.kind === 'write') return startWrite(x.key, btn);
     if (x.kind === 'play') { const [sj, un] = x.key.split('.'); return startPlay(sj, un, btn); }
     if (x.kind === 'book') { const [b, u] = x.key.split('.'); sel = b; if (!unlocked(b, +u)) { alert('앞 단원을 먼저 마쳐요'); return; } start(b, +u); }
   }
@@ -412,9 +413,11 @@
     if (em.kind === 'nuri') {
       b.innerHTML = `<div class="nurigo"><img src="/img/creative.png" alt=""><div><b>엄마·아빠랑 하는 오늘의 놀이</b><p>놀이를 하나 끝까지 하면 <em>⭐ ${Auth.fmt(em.nuri_x2)}P</em>를 받아요${em.today_done ? ` · 오늘 ${em.today_done}개 했어요` : ''}</p></div><button class="egbtn" id="nuriGo">🎈 놀이 받기</button></div>`;
       b.insertAdjacentHTML('beforeend', playSection('read', '한글 읽기', '📖', '글자를 듣고 고르기 · 낱말 읽고 그림 고르기 · 6문제', em.read, true)
+        + (em.write ? `<section class="subjc newsec insmall"><div class="shead"><span class="engic ps-write">✏️</span><div><h4><em class="p-write">한글 쓰기</em></h4><p>펜으로 3글자 · 따라 → 보고 → 가리고 → 듣고</p></div></div>
+          <div class="engunits">${em.write.map(x => `<button class="kt eu" data-wu="${esc(x.unit)}"><i class="e">${esc(x.icon)}</i><span class="kn">${esc(x.title)}</span></button>`).join('')}</div></section>` : '')
         + playSection('num', '수 놀이', '🔢', '세어 보기 · 수의 순서 · 더 큰 수 · 모으기·가르기 · 6문제', em.num, true)
         + engSection(true) + playSection('story', '이야기 듣기', '📚', '짧은 이야기를 듣고 그림을 골라요 · 4문제', em.story, true));
-      $('nuriGo').onclick = startNuri; bindEng(b); bindPlay(b); return;
+      $('nuriGo').onclick = startNuri; bindEng(b); bindPlay(b); b.querySelectorAll('[data-wu]').forEach(x => x.onclick = () => startWrite(x.dataset.wu, x)); return;
     }
     // 인우: 수학(위) · 국어(아래) 두 칸
     const lv = em.levels || {}, N = em.ladder.length;
@@ -570,6 +573,169 @@
   }
   $('dBack').onclick = () => dq && dq.res.length < dq.items.length ? askLeave('받아쓰기를 다 하면 포인트를 받아요. 그래도 그만할까요?', () => closeDict(false)) : closeDict(false);
   window.addEventListener('popstate', () => { if (!$('dict').hidden) closeDict(true); });
+
+  // ── 아인 한글 쓰기: 보기 → 따라 1번 → 보고 → 가리고(기억) → 듣고 · 펜 획을 바로 판단 ──
+  const WCOL = ['#e8453c', '#2f6fd0', '#3aa35a', '#8e5bd0'], WSTAGE = { trace: ['따라 쓰기', '✏️'], copy: ['보고 쓰기', '👀'], recall: ['가리고 쓰기', '🙈'], listen: ['듣고 쓰기', '👂'] };
+  const WTOL = { trace: 13, copy: 17, recall: 19, listen: 19 };
+  let wq = null;
+  const plen = s => s.reduce((a, p, i) => i ? a + Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1]) : 0, 0);
+  function resample(s, n = 16) {
+    const L = plen(s); if (!L) return Array(n).fill(s[0]);
+    const out = [s[0]]; let acc = 0, need = L / (n - 1), i = 1, prev = s[0];
+    while (out.length < n - 1 && i < s.length) {
+      const d = Math.hypot(s[i][0] - prev[0], s[i][1] - prev[1]);
+      if (acc + d >= need) { const t = (need - acc) / d, q = [prev[0] + t * (s[i][0] - prev[0]), prev[1] + t * (s[i][1] - prev[1])]; out.push(q); prev = q; acc = 0; }
+      else { acc += d; prev = s[i]; i++; }
+    }
+    while (out.length < n) out.push(s[s.length - 1]);
+    return out;
+  }
+  const mdist = (a, b) => a.reduce((t, p, i) => t + Math.hypot(p[0] - b[i][0], p[1] - b[i][1]), 0) / a.length;
+  const bbox = ss => { const xs = ss.flat().map(p => p[0]), ys = ss.flat().map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  function fitTo(kid, ref) {   // 보고·가리고·듣고 쓰기는 위치·크기를 견본에 맞춰 모양만 봄
+    const [a, b, c, d] = bbox(kid), [A, B, C, D] = bbox(ref), s = Math.max(C - A, D - B) / Math.max(c - a, d - b, 1);
+    const kx = (a + c) / 2, ky = (b + d) / 2, rx = (A + C) / 2, ry = (B + D) / 2;
+    return kid.map(st => st.map(p => [rx + (p[0] - kx) * s, ry + (p[1] - ky) * s]));
+  }
+  function wScore(ref, kid0, stage) {
+    const kid = kid0.filter(s => plen(s) > 4 || ref.length === 1);
+    const n = ref.length, errors = [];
+    if (!kid.length) return { ok: false, errors: ['count'], msg: '칸에 글자를 써 봐요' };
+    const [a, b, c, d] = bbox(kid), small = Math.max(c - a, d - b) < 34;
+    if (kid.length !== n) return { ok: false, errors: ['count'], msg: kid.length < n ? `획이 ${n}개예요. 하나 더 그어 볼까?` : `획이 ${n}개예요. 한 번에 이어서 그어 봐요` };
+    const K = (stage === 'trace' ? kid : fitTo(kid, ref)).map(s => resample(s)), R = ref.map(s => resample(s));
+    let tot = 0, order = true, dir = true;
+    K.forEach((k, i) => {
+      const f = mdist(k, R[i]), r = mdist([...k].reverse(), R[i]);
+      if (r + 3 < f) dir = false;
+      const best = Math.min(f, r); tot += best;
+      R.forEach((rr, j) => { if (j !== i && Math.min(mdist(k, rr), mdist([...k].reverse(), rr)) + 5 < best) order = false; });
+    });
+    const mean = tot / n;
+    const M = ref.map(s => resample(s.map(p => [100 - p[0], p[1]]))), Km = (stage === 'trace' ? kid : fitTo(kid, ref.map(s => s.map(p => [100 - p[0], p[1]])))).map(s => resample(s));
+    const meanM = Km.reduce((t, k, i) => t + Math.min(mdist(k, M[i]), mdist([...k].reverse(), M[i])), 0) / n;
+    const symmetric = mdist(R.flat(), M.flat()) < 6;
+    if (!symmetric && meanM + 5 < mean && mean > WTOL[stage] * 0.8) return { ok: false, errors: ['mirror'], msg: '거울처럼 반대로 썼어요! 견본을 다시 볼까?' };
+    if (!order) errors.push('order');
+    if (!dir) errors.push('dir');
+    if (mean > WTOL[stage]) errors.push('shape');
+    if (small && stage !== 'trace') errors.push('size');
+    const hard = errors.filter(e => e !== 'size');
+    const msg = hard.includes('order') ? '쓰는 순서가 달라요. ①번부터 차례대로!' : hard.includes('dir') ? '선을 반대쪽에서 그었어요. 초록 점에서 시작해요'
+      : hard.includes('shape') ? '모양이 조금 달라요. 한 번 더 써 볼까?' : small ? '잘 썼어요! 다음엔 칸을 꽉 채워 크게 써요' : '잘 썼어요! ⭐';
+    return { ok: !hard.length, errors, msg };
+  }
+  async function startWrite(unit, btn) {
+    const r = await Auth.call('/api/engine/write/start', { method: 'POST', body: { unit } });
+    if (r.status === 401) return Auth.expired();
+    if (r.status === 503) { window.WooahEngineDown(); return; }
+    if (r.error === 'course_first') { alert(`🗺️ 오늘의 코스를 먼저 해요! (${r.left}칸 남았어요)`); return; }
+    if (r.error) { alert('쓰기 문제를 만들지 못했어요. 잠시 뒤에 다시 해 봐요'); return; }
+    wq = { ...r, i: 0, si: 0, tries: 0, help: false, peek: false, done: [], t0: Date.now(), strokes: [], pen: false };
+    $('app').hidden = true; $('write').hidden = false; window.scrollTo(0, 0); keepAwake(true);
+    if (history.state?.write !== true) history.pushState({ write: true }, '');
+    renderWrite();
+  }
+  function glyphSvg(strokes, mode, w = 100) {
+    const sw = { model: 7, trace: 13, ghost: 13 }[mode];
+    let h = strokes.map((s, i) => `<polyline points="${s.map(p => p.join(',')).join(' ')}" fill="none" stroke="${mode === 'model' ? WCOL[i % 4] : '#e6ddd5'}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+    if (mode !== 'ghost') h += strokes.map((s, i) => `<circle cx="${s[0][0]}" cy="${s[0][1]}" r="${mode === 'model' ? 6.5 : 6}" fill="${mode === 'model' ? WCOL[i % 4] : '#8cc63f'}"/><text x="${s[0][0]}" y="${s[0][1] + 3}" text-anchor="middle" font-size="8" fill="#fff" style="font-family:Jua">${i + 1}</text>`).join('');
+    return `<svg viewBox="0 0 100 100" width="${w}" height="${w}">${h}</svg>`;
+  }
+  function renderWrite() {
+    const it = wq.items[wq.i], stage = it.stages[wq.si], n = wq.items.length;
+    $('wTop').innerHTML = `${esc(wq.title)} <span class="dprog">${wq.i + 1} / ${n}</span>`;
+    const cells = `<div class="wcells"><div class="wc model">${glyphSvg(it.strokes, 'model', 60)}<span>보기</span></div>${it.stages.map((s, k) =>
+      `<div class="wc ${k < wq.si ? 'done' : k === wq.si ? 'now' : ''}">${k < wq.si ? '✓' : WSTAGE[s][1]}<span>${WSTAGE[s][0]}</span></div>`).join('')}</div>`;
+    const sayTxt = stage === 'trace' ? `<em>${it.char}</em> ${esc(it.name)}, 회색 위에 따라 써 봐요` : stage === 'copy' ? `옆의 <em>${it.char}</em>를 보고 똑같이 써 봐요`
+      : stage === 'recall' ? `이번엔 <em>안 보고</em> ${esc(it.name)}를 써 볼까?` : '🔊 잘 듣고 써 봐요';
+    const side = stage === 'copy' ? `<div class="wmodel">${glyphSvg(it.strokes, 'model', 130)}</div>`
+      : stage === 'recall' ? `<div class="wmodel hid${wq.peek ? ' peeked' : ''}" id="wPeek">${wq.peek ? glyphSvg(it.strokes, 'model', 130) : '🙈<small>견본은 숨었어요</small>'}</div>`
+      : stage === 'listen' ? `<button class="wmodel lis" id="wListen">🔊<small>다시 듣기</small></button>` : '';
+    $('wBox').innerHTML = `<div class="qsay"><span class="qface avatar girl-avatar"></span><div class="qbub"><h2>${sayTxt}</h2><div class="qbt"><button id="wSay" aria-label="듣기">🔊</button></div></div></div>
+      ${cells}
+      <div class="wmain">${side}<div class="wpad" id="wPad"><svg class="wguide" viewBox="0 0 100 100"><line x1="50" y1="4" x2="50" y2="96"/><line x1="4" y1="50" x2="96" y2="50"/></svg>
+        ${stage === 'trace' || wq.help ? `<div class="wtrace">${glyphSvg(it.strokes, 'trace', '100%')}</div>` : ''}<canvas id="wCv"></canvas><div class="wanim" id="wAnim"></div></div>
+        <div class="wbtns"><button class="wb" id="wShow">▶ 쓰는 순서</button>${stage === 'recall' && !wq.peek ? '<button class="wb dash" id="wPeekB">👀 살짝 보기</button>' : ''}<button class="wb" id="wClear">↺ 지우기</button><button class="wb go" id="wDone">다 썼어요 ✓</button></div></div>
+      <div class="wfb" id="wFb"></div>`;
+    const speak = () => say(stage === 'listen' ? it.say : `${it.name}`);
+    $('wSay').onclick = speak; if ($('wListen')) $('wListen').onclick = speak;
+    if (stage === 'listen') setTimeout(speak, 300);
+    if ($('wPeekB')) $('wPeekB').onclick = () => { wq.peek = true; renderWrite(); };
+    $('wShow').onclick = () => animStrokes(it.strokes);
+    $('wClear').onclick = () => { wq.strokes = []; drawCv(); $('wFb').textContent = ''; };
+    $('wDone').onclick = () => checkWrite();
+    setupCanvas();
+  }
+  function setupCanvas() {
+    const cv = $('wCv'), pad = $('wPad'), dpr = window.devicePixelRatio || 1, size = pad.clientWidth;
+    cv.width = size * dpr; cv.height = size * dpr; cv.style.width = cv.style.height = size + 'px';
+    const toBox = e => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000) / 10, Math.round((e.clientY - r.top) / r.height * 1000) / 10]; };
+    let cur = null;
+    cv.onpointerdown = e => {
+      if (e.pointerType === 'pen') wq.pen = true;
+      if (wq.pen && e.pointerType === 'touch') return;       // 펜을 쓰는 동안 손바닥은 무시
+      e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = [toBox(e)]; wq.strokes.push(cur); drawCv();
+    };
+    cv.onpointermove = e => { if (!cur || (wq.pen && e.pointerType === 'touch')) return; const p = toBox(e), l = cur[cur.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.8) { cur.push(p); drawCv(); } };
+    cv.onpointerup = cv.onpointercancel = () => { cur = null; };
+    drawCv();
+  }
+  function drawCv() {
+    const cv = $('wCv'); if (!cv) return; const g = cv.getContext('2d'), k = cv.width / 100;
+    g.clearRect(0, 0, cv.width, cv.height); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#ff7a52'; g.lineWidth = 5.5 * k;
+    for (const s of wq.strokes) { g.beginPath(); s.forEach((p, i) => i ? g.lineTo(p[0] * k, p[1] * k) : g.moveTo(p[0] * k, p[1] * k)); if (s.length === 1) g.lineTo(s[0][0] * k + 0.1, s[0][1] * k); g.stroke(); }
+  }
+  function animStrokes(strokes) {
+    const box = $('wAnim'); if (!box) return;
+    box.innerHTML = `<svg viewBox="0 0 100 100">${strokes.map((s, i) => `<polyline points="${s.map(p => p.join(',')).join(' ')}" fill="none" stroke="${WCOL[i % 4]}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100;animation:wdraw .9s ${i * 1.05}s forwards"/><circle cx="${s[0][0]}" cy="${s[0][1]}" r="6" fill="${WCOL[i % 4]}" style="opacity:0;animation:wdot .2s ${i * 1.05}s forwards"/><text x="${s[0][0]}" y="${s[0][1] + 3}" text-anchor="middle" font-size="8" fill="#fff" style="font-family:Jua;opacity:0;animation:wdot .2s ${i * 1.05}s forwards">${i + 1}</text>`).join('')}</svg>`;
+    clearTimeout(box._t); box._t = setTimeout(() => { box.innerHTML = ''; }, strokes.length * 1050 + 1400);
+  }
+  async function checkWrite() {
+    const it = wq.items[wq.i], stage = it.stages[wq.si], res = wScore(it.strokes, wq.strokes, stage);
+    const last = wq.si === it.stages.length - 1;
+    $('wFb').className = 'wfb ' + (res.ok ? 'ok' : 'no'); $('wFb').textContent = res.msg; say(res.msg.replace(/[!⭐①]/g, ''));
+    const first = wq.tries === 0;
+    Auth.call('/api/engine/write/result', { method: 'POST', body: { set: wq.set, i: wq.i, stage, ok: res.ok, errors: res.errors, peek: wq.peek, first, helped: wq.help,
+      strokes: wq.strokes.map(s => s.filter((_, k) => k % 2 === 0 || k === s.length - 1)), done: res.ok && last } });
+    if (!res.ok) {
+      wq.tries++;
+      if (wq.tries >= 2 && stage !== 'trace' && !wq.help) { wq.help = true; setTimeout(() => { wq.strokes = []; renderWrite(); $('wFb').className = 'wfb'; $('wFb').textContent = '같이 써 볼까? 회색 위에 써 봐요'; animStrokes(it.strokes); }, 1300); }
+      else if (res.errors.includes('order') || res.errors.includes('dir') || res.errors.includes('count') || res.errors.includes('mirror')) animStrokes(it.strokes);
+      return;
+    }
+    wq.done[wq.i] = wq.done[wq.i] || { ok: !wq.help };
+    setTimeout(() => {
+      wq.strokes = []; wq.tries = 0; wq.peek = false;
+      if (!last) { wq.si++; wq.help = false; return renderWrite(); }
+      wq.help = false;
+      if (wq.i < wq.items.length - 1) { wq.i++; wq.si = 0; return renderWrite(); }
+      finishWrite();
+    }, 1100);
+  }
+  async function finishWrite() {
+    const seconds = Math.round((Date.now() - wq.t0) / 1000), done = wq;
+    $('dTitle').innerHTML = `한글 쓰기 <em>완료!</em>`; $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요';
+    $('dEarn').hidden = true; $('dLevel').hidden = true; $('dTime').textContent = seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`; $('done').hidden = false;
+    await new Promise(r => setTimeout(r, 400));
+    const r = await Auth.call('/api/engine/finish', { method: 'POST', body: { set: done.set, seconds } });
+    if (r.status === 401) { $('done').hidden = true; return Auth.expired(); }
+    if (!r.ok) { $('dStars').textContent = '⚠️'; $('dMsg').textContent = '기록을 저장하지 못했어요'; $('dGain').textContent = '-'; return; }
+    $('dScore').textContent = `${done.items.map(x => x.char).join(' ')}`;
+    $('dStars').innerHTML = '★'.repeat(r.stars) + `<span class="off">${'★'.repeat(3 - r.stars)}</span>`; $('dGain').textContent = `★${r.stars}`;
+    $('dMsg').textContent = '오늘 쓴 글자는 글씨 보관함에 모아 둘게요. 잘했어요!';
+    showEarn(r.points, '글자를 끝까지 쓰면 포인트를 받아요'); courseNews(r);
+    $('dNext').hidden = false; $('dNext').textContent = '공부하기로 ›'; $('dNext').onclick = () => closeWrite(false); $('dRetry').hidden = true;
+    say('한글 쓰기 끝! 정말 잘했어요!');
+  }
+  function closeWrite(fromPop) {
+    keepAwake(false); stopVoice(); wq = null; $('write').hidden = true; $('done').hidden = true; $('dRetry').hidden = false; $('app').hidden = false;
+    if (!fromPop && history.state?.write) history.back();
+    load();
+  }
+  $('wBack').onclick = () => askLeave('끝까지 쓰면 포인트를 받아요. 그래도 그만할까요?', () => closeWrite(false));
+  window.addEventListener('popstate', () => { if (!$('write').hidden) closeWrite(true); });
+  window.addEventListener('resize', () => { if (wq && !$('write').hidden) { setupCanvas(); } });
 
   // 영어 놀이 칸 (두 아이 공통)
   function engSection(small) {

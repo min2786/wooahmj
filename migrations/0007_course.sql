@@ -1,3 +1,4 @@
+-- 원격 D1에 적용됨 (2026-12-12).
 -- 오늘의 공부 코스: 아이별 하루 코스 (엔진이 약점·새 학습·좋아하는 것을 섞어 고름)
 CREATE TABLE IF NOT EXISTS course_days (
   user_id TEXT NOT NULL,

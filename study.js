@@ -382,11 +382,12 @@
     // 인우: 수학(위) · 국어(아래) 두 칸
     const lv = em.levels || {}, N = em.ladder.length;
     const TILE = { addition: ['+', 't-add', '덧셈'], subtraction: ['−', 't-sub', '뺄셈'], mixed: ['±', 't-mix', '섞어서'] };
+    if (lv.multiplication) TILE.multiplication = ['×', 't-mul', '곱셈구구'];   // 보호자가 선행을 허용했을 때만
     const tile = t => {
-      const [sym, cls, name] = TILE[t], L = lv[t], idx = L?.index ?? -1;
+      const [sym, cls, name] = TILE[t], L = lv[t], idx = L?.index ?? -1, LD = L?.ladder || em.ladder;
       const info = t === 'mixed' ? '<span class="lv mixlv">덧셈 + 뺄셈</span>' : idx >= 0
-        ? `<span class="lv">${idx + 1}단계 <small>${esc(em.ladder[idx])}</small></span><div class="steps6">${em.ladder.map((_, i) => `<i class="${i < idx ? 'on' : i === idx ? 'cur' : ''}"></i>`).join('')}</div>`
-        : `<span class="lv new">${L?.start >= 0 ? `${L.start + 1}단계 · ${esc(em.ladder[L.start])}부터 시작해요` : '처음 시작해요'}</span><div class="steps6">${'<i></i>'.repeat(N)}</div>`;
+        ? `<span class="lv">${idx + 1}단계 <small>${esc(LD[idx])}</small></span><div class="steps6">${LD.map((_, i) => `<i class="${i < idx ? 'on' : i === idx ? 'cur' : ''}"></i>`).join('')}</div>`
+        : `<span class="lv new">${L?.start >= 0 ? `${L.start + 1}단계 · ${esc(LD[L.start])}부터 시작해요` : '처음 시작해요'}</span><div class="steps6">${'<i></i>'.repeat(LD.length)}</div>`;
       return `<button class="mtile ${cls}" data-t="${t}"><span class="top"><span class="sym">${sym}</span><b>${name}</b></span><span class="mid">${info}</span><span class="go2">풀기 ›</span></button>`;
     };
     const GROUPS = [['듣기·말하기', '#ff8266', /^\[2국01/], ['읽기', '#5aa9e6', /^\[2국02/], ['쓰기·한글', '#7ab52b', /^\[2국0[34]/], ['이야기·표현', '#a975d4', /^\[2국0[56]/]];

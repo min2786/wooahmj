@@ -188,6 +188,7 @@
 .shead h4{font:30px Jua;color:#56280f;margin:0}.shead h4 em{font-style:normal}.shead h4 .m{color:#e08a00}.shead h4 .k{color:#e85e3f}
 .shead p{margin:2px 0 0;font-size:16px;color:#6b4a3b}
 .mtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mtiles:has(.t-mul){grid-template-columns:repeat(2,1fr)}
 .mtile{border:2px solid #f3dcc9;background:#fff;border-radius:22px;padding:14px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;cursor:pointer;font-family:inherit;text-align:left;transition:.15s}
 .mtile:hover{transform:translateY(-2px);box-shadow:0 6px 14px #64483318}
 .mtile .top{display:flex;align-items:center;gap:10px;flex:0 0 auto}
@@ -199,6 +200,7 @@
 .steps6{display:flex;gap:5px}.steps6 i{flex:1;height:10px;border-radius:6px;background:#efe6dc}.steps6 i.on{background:#f4ac32}.steps6 i.cur{background:#ff7657}
 .mtile .go2{flex:0 0 auto;border-radius:16px;padding:12px 22px;font:19px Jua;color:#fff;text-align:center;white-space:nowrap}
 .t-add .sym,.t-add .go2{background:#ff8266}.t-sub .sym,.t-sub .go2{background:#5aa9e6}.t-mix .sym,.t-mix .go2{background:#a975d4}
+.t-mul .sym,.t-mul .go2{background:#2fae8f}
 .mtile.wait{opacity:.7;cursor:progress}
 .kcols{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .kgroup{background:#fffaf6;border-radius:20px;padding:12px;display:grid;gap:8px;align-content:start}

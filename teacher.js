@@ -101,7 +101,7 @@
   const ERR = { counting_off_by_one: '하나 차이로 틀림 (세기 실수)', regrouping_place_value: '받아올림·받아내림 자리 실수', subtracted_smaller_from_larger_digit: '자리마다 큰 수에서 작은 수를 뺌',
     operation_confusion: '더하기·빼기를 바꿔서 계산', skip_count_off_by_one_group: '묶어 세기에서 한 묶음 차이', not_a_number: '숫자가 아닌 답', other: '그 밖의 실수' };
   const BOOKNM = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력', 'e-math': '맞춤 수학', 'e-kor': '맞춤 국어', 'e-eng': '영어 놀이' };
-  const TOPIC = { addition: '덧셈', subtraction: '뺄셈' };
+  const TOPIC = { addition: '덧셈', subtraction: '뺄셈', multiplication: '곱셈구구' };
   let rep = null, repSeq = 0;
   async function loadReport() {
     const my = ++repSeq; $('report').innerHTML = '<p class="tload">기록을 불러오는 중…</p>';
@@ -124,10 +124,12 @@
     if (kid === 'inwoo') {
       const M = R.math;
       left = `<section class="card"><h3>🧮 수학 단계</h3>${!M ? '<p class="tnone">엔진이 연결되지 않았어요</p>' : M.off ? '<p class="tnone">🖥️ 집 컴퓨터가 꺼져 있어서 단계를 불러오지 못했어요</p>' :
-        M.map(t => `<div class="lvrow"><b>${TOPIC[t.topic]}</b><div class="steps6">${R.ladder.map((_, i) => `<i class="${i < t.index ? 'on' : i === t.index ? 'cur' : ''}"></i>`).join('')}</div><em>${t.index >= 0 ? `${t.index + 1}단계 · ${esc(t.label)}` : '아직 시작 전'}</em></div>`).join('')
+        M.map(t => `<div class="lvrow"><b>${TOPIC[t.topic]}</b><div class="steps6">${(t.ladder || R.ladder).map((_, i) => `<i class="${i < t.index ? 'on' : i === t.index ? 'cur' : ''}"></i>`).join('')}</div><em>${t.index >= 0 ? `${t.index + 1}단계 · ${esc(t.label)}` : '아직 시작 전'}</em></div>`).join('')
         + `<h4 class="th4">자주 틀리는 유형</h4>${(() => { const e = {}; M.forEach(t => t.errors.forEach(x => e[x.pattern] = (e[x.pattern] || 0) + x.count)); const l = Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 4);
           return l.length ? l.map(([p, n]) => `<div class="err"><span>${esc(ERR[p] || p)}</span><b>${n}번</b></div>`).join('') : '<p class="tnone">아직 눈에 띄는 실수가 없어요</p>'; })()}`
-        + M.filter(t => t.note || t.plateau).map(t => `<div class="note">💡 ${TOPIC[t.topic]}: ${esc(t.note || '같은 단계에 오래 머물러 있어요. 그림이나 구체물로 함께 풀어 보세요.')}</div>`).join('')}</section>`;
+        + M.filter(t => t.note || t.plateau).map(t => `<div class="note">💡 ${TOPIC[t.topic]}: ${esc(t.note || '같은 단계에 오래 머물러 있어요. 그림이나 구체물로 함께 풀어 보세요.')}</div>`).join('')
+        + (R.advance == null ? '' : `<div class="advrow"><b>🚀 선행 허용</b><span>잘하면 저절로 다음 단계로 · 이 한도까지만</span><div class="advbtns">${[0, 1, 2].map(n => `<button data-adv="${n}" aria-pressed="${R.advance === n}">${n ? `+${n}학년` : '안 함'}</button>`).join('')}</div>
+          <small>${R.advance ? `지금 ${R.advance}학년 앞까지 · 곱셈구구${M.some(t => t.topic === 'multiplication') ? '도 열렸어요' : '는 2학년 내용이에요'}` : '1학년 범위 안에서만 올라가요 (곱셈구구는 2학년 내용)'}</small></div>`)}</section>`;
       right = `<section class="card"><h3>📖 국어 주제별</h3>${R.kor.length ? R.kor.sort((a, b) => b.sets - a.sets).map(k => { const p = k.total ? Math.round(k.correct / k.total * 100) : 0;
         return `<div class="korrow"><b>${esc(k.title)}</b><span>${k.sets}번</span><div class="bar" title="처음에 맞힌 비율 ${p}%"><i style="width:${p}%"></i></div></div>`; }).join('') : '<p class="tnone">아직 푼 국어 주제가 없어요</p>'}${week}</section>`;
     } else {
@@ -155,7 +157,13 @@
       : !Object.keys(SK).length ? '<p class="tnone">아직 기록이 쌓이는 중이에요. 영어·국어·교재 문제를 풀면 여기에 나타나요.</p>'
       : order.filter(k => SK[k]).map(k => subj(SK[k])).join('')}</section>`;
     $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
-    $('report').querySelectorAll('.nrow').forEach(row => {
+    $('report').querySelectorAll('[data-adv]').forEach(b => b.onclick = async () => {
+      b.disabled = true; const r = await Auth.call('/api/parent/advance', { method: 'POST', body: { user: kid, advance: +b.dataset.adv } }); b.disabled = false;
+      if (r.status === 401) return Auth.expired();
+      if (!r.ok) { toast(r.status === 503 ? '집 컴퓨터가 꺼져 있어서 바꾸지 못했어요' : '바꾸지 못했어요'); return; }
+      toast(+b.dataset.adv ? `선행 +${b.dataset.adv}학년까지 허용했어요` : '선행을 껐어요'); loadReport();
+    });
+        $('report').querySelectorAll('.nrow').forEach(row => {
       const btn = row.querySelector('button'), ta = row.querySelector('textarea');
       btn.onclick = async () => {
         btn.disabled = true; const r = await Auth.call('/api/parent/observe', { method: 'POST', body: { id: +row.dataset.id, note: ta.value } }); btn.disabled = false;

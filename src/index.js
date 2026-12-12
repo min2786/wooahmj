@@ -348,9 +348,9 @@ async function pointsApi(req, env, path, u, ctx) {
         const r = await engineFetch(env, '/api/v1/questions/progress/' + ENGINE_PROFILE[uid], {}, { timeoutMs: 8000 });
         if (r.ok) {
           const d = await r.json();
-          math = ['addition', 'subtraction'].map(t => {
+          math = ['addition', 'subtraction', 'multiplication'].filter(t => t !== 'multiplication' || d.topics?.[t]?.current_level || d.topics?.[t]?.next_start_level).map(t => {
             const x = d.topics?.[t] || {};
-            return { topic: t, index: MATH_LADDER.indexOf(x.current_level), label: MATH_LADDER_KO[MATH_LADDER.indexOf(x.current_level)] || null, label_ko: x.label_ko || null,
+            return { topic: t, index: lvIdx(t, x.current_level), label: ladderKo(t)[lvIdx(t, x.current_level)] || null, label_ko: x.label_ko || null, ladder: ladderKo(t),
               plateau: !!x.plateau, note: x.parent_note_ko || x.maintenance_check?.parent_note_ko || null, errors: x.frequent_error_patterns || [],
               first_total: x.first_attempts_total || 0, correct_total: x.correct_total || 0 };
           });
@@ -358,9 +358,23 @@ async function pointsApi(req, env, path, u, ctx) {
       } catch { math = { off: true }; }
     }
     const skills = await skillSummary(env, uid, true);
-    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, week: { ...att.results[0], points_x2: pts.results[0].x2 },
+    let advance = null;
+    if (ENGINE_PROFILE[uid] && uid !== 'ain' && math && !math.off) {
+      try { const r = await engineFetch(env, '/api/v1/questions/progress/' + ENGINE_PROFILE[uid], {}, { timeoutMs: 6000 }); if (r.ok) advance = (await r.json()).advance_grades ?? 0; } catch {}
+    }
+    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, advance, week: { ...att.results[0], points_x2: pts.results[0].x2 },
       recent: recent.results, kor: Object.values(korMap), eng: Object.values(engMap), math, ladder: MATH_LADDER_KO,
       nuri: nuri.results.map(r => ({ ...r, indicators: JSON.parse(r.indicators || '[]') })), books: prog.results });
+  }
+  // 선행 허용 (계산 단계, 0~2학년 앞까지) — 엔진에 저장
+  if (path === '/api/parent/advance' && m === 'POST') {
+    const b = await body(req), uid = String(b.user || ''), n = Number(b.advance);
+    if (!ENGINE_PROFILE[uid] || uid === 'ain' || ![0, 1, 2].includes(n)) return json({ error: 'bad_request' }, 400);
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    try {
+      const r = await engineFetch(env, '/api/v1/questions/advance/' + ENGINE_PROFILE[uid], { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ advance_grades: n }) }, { timeoutMs: 8000 });
+      return r.ok ? json({ ok: true, ...(await r.json()) }) : json({ error: 'engine_refused' }, 422);
+    } catch { return json({ error: 'engine_off' }, 503); }
   }
   // 놀이 관찰 일지 (선택): 비워 두어도 됨
   if (path === '/api/parent/observe' && m === 'POST') {
@@ -431,8 +445,11 @@ async function buildCourse(env, u, n) {
     }
     slots.push(ch);
     // 2) 새로 배우기: 최근에 덜 한 계산
-    const topic = ['addition', 'subtraction'].sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
-    slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: topic === 'addition' ? '+' : '−', tag: 'nw', label: '새로 배우기', sub: '10문제' });
+    let topics = ['addition', 'subtraction'];
+    try { const { d } = await engineJson(env, u.id, '/api/v1/questions/progress/' + ENGINE_PROFILE[u.id], undefined, 5000);
+      if (d.topics?.multiplication?.current_level || d.topics?.multiplication?.next_start_level) topics = ['multiplication', ...topics]; } catch {}
+    const topic = topics.sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
+    slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: '새로 배우기', sub: '10문제' });
     // 3) 좋아하는 것: 많이 한 과목 (도전과 다른 것)
     const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), kf = most(plays.kor);
     let fav = ch.kind !== 'eng' ? engSlot(ed || ef || 'colors', 'lk', ed ? '복습할 때가 됐어요' : '좋아하는 것') : korSlot(kf && kf !== ch.key ? kf : korChoice[0][0], 'lk', '좋아하는 것');
@@ -490,7 +507,12 @@ const TOO_FAST = (rules, seconds, total) => !!rules.fast_block && seconds < tota
 // 정답은 서버(engine_sets)에만 두고, 아이에게는 문제와 보기만 보냄
 const MATH_LADDER = ['within_10', 'bridge_ten', 'tens_and_ones', 'two_digit_no_regroup', 'two_digit_regroup', 'three_digit'];
 const MATH_LADDER_KO = ['10까지', '10 넘기기', '몇십·몇', '두 자리', '받아올림', '세 자리'];
-const MATH_TOPICS = { addition: '덧셈', subtraction: '뺄셈', mixed: '덧셈·뺄셈 섞어서' };
+const MULT_LADDER = ['times_2_5', 'times_3_6', 'times_4_8', 'times_7_9', 'times_all'];
+const MULT_LADDER_KO = ['2·5단', '3·6단', '4·8단', '7·9단', '전체'];
+const ladderOf = t => t === 'multiplication' ? MULT_LADDER : MATH_LADDER;
+const ladderKo = t => t === 'multiplication' ? MULT_LADDER_KO : MATH_LADDER_KO;
+const lvIdx = (t, lv) => ladderOf(t).indexOf(lv);
+const MATH_TOPICS = { addition: '덧셈', subtraction: '뺄셈', mixed: '덧셈·뺄셈 섞어서', multiplication: '곱셈구구' };
 // 국어 성취기준 → 아이 화면 이름 (choice: 고르는 문제, open: 말해 보는 문제)
 const KOR_TOPICS = [
   ['[2국01-01]', '일어난 일의 순서', '👂'], ['[2국01-02]', '고운 말로 마음 전하기', '💬'], ['[2국01-03]', '말차례 지키기', '🙋'],
@@ -559,10 +581,11 @@ async function engineStudyApi(req, env, path, u, ctx) {
     let levels = {};
     try {
       const { d } = await engineJson(env, u.id, '/api/v1/questions/progress/' + pid, undefined, 8000);
-      for (const t of ['addition', 'subtraction']) {
+      for (const t of ['addition', 'subtraction', 'multiplication']) {
         const lv = d.topics?.[t]?.current_level;
         const st = d.topics?.[t]?.next_start_level;
-        levels[t] = { level: lv, index: MATH_LADDER.indexOf(lv), label_ko: d.topics?.[t]?.label_ko || null, start: lv ? null : MATH_LADDER.indexOf(st) };
+        if (t === 'multiplication' && !lv && !st) continue;   // 선행을 허용하지 않으면 곱셈 칸 없음
+        levels[t] = { level: lv, index: lvIdx(t, lv), label_ko: d.topics?.[t]?.label_ko || null, start: lv ? null : lvIdx(t, st), ladder: ladderKo(t) };
       }
     } catch (e) { return engineErr(e); }
     const korDone = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'kor' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 60").bind(u.id).all()).results
@@ -589,7 +612,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'math',
       JSON.stringify({ topic, level: lv.level, label_ko: lv.label_ko }),
       JSON.stringify(qs.map(q => ({ qid: q.question_id, answer: String(q.answer), prompt: q.prompt, format: q.format, topic: q.topic })))).run();
-    return json({ set: id, topic, topic_ko: MATH_TOPICS[topic], level: { level: lv.level, index: MATH_LADDER.indexOf(lv.level), label_ko: lv.label_ko }, ladder: MATH_LADDER_KO,
+    return json({ set: id, topic, topic_ko: MATH_TOPICS[topic], level: { level: lv.level, index: lvIdx(topic, lv.level), label_ko: lv.label_ko }, ladder: ladderKo(topic),
       worked_examples: (res.d.worked_examples || []).slice(0, 2).map(w => ({ prompt: w.prompt, answer: w.answer, steps: w.steps, representation: w.representation })),
       questions: qs.map(q => ({ id: q.question_id, prompt: q.prompt, choices: q.choices.map(String), format: q.format })) });
   }
@@ -610,7 +633,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     set.results[it.qid] = d.is_correct ? 1 : 0;
     await saveResults(env, set).run();
     return json({ is_correct: !!d.is_correct, first: true, hint_ko: d.hint_ko || null, strategy_hint: d.strategy_hint || null,
-      level: d.level ? { decision: d.level.decision, before: MATH_LADDER.indexOf(d.level.before), after: MATH_LADDER.indexOf(d.level.after), label_ko: d.level.label_ko } : null });
+      level: d.level ? { decision: d.level.decision, before: lvIdx(it.topic, d.level.before), after: lvIdx(it.topic, d.level.after), label_ko: d.level.label_ko } : null });
   }
 
   // ── 인우 국어 (성취기준 문항, 승인 없이 바로 제공) ──
@@ -843,7 +866,7 @@ async function api(req, env, path, ctx) {
       if (u.id === 'inwoo' && engineConfigured(env)) {
         try {
           const { d } = await engineJson(env, u.id, '/api/v1/questions/progress/' + ENGINE_PROFILE[u.id], undefined, 5000);
-          out.me.math = ['addition', 'subtraction'].map(t => { const lv = d.topics?.[t]?.current_level; return { topic: t, index: MATH_LADDER.indexOf(lv), label: MATH_LADDER_KO[MATH_LADDER.indexOf(lv)] || null }; });
+          out.me.math = ['addition', 'subtraction', 'multiplication'].filter(t => t !== 'multiplication' || d.topics?.[t]?.current_level).map(t => { const lv = d.topics?.[t]?.current_level; return { topic: t, index: lvIdx(t, lv), label: ladderKo(t)[lvIdx(t, lv)] || null }; });
         } catch { out.me.math = null; }
       }
     }

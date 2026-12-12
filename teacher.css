@@ -83,3 +83,4 @@
 
 .tbset{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.tbset input[type=checkbox]{width:18px;height:18px;margin:0;flex:0 0 18px}.tbset .savebtn{width:auto;flex:0 0 auto;padding:9px 22px;margin:0 0 0 auto}.tbset input[type=number]{width:70px}.tbset .tbauto{display:flex;align-items:center;gap:6px;font-size:14px;color:#6d4c39}
 .nw{white-space:nowrap;flex:0 0 auto}
+.glv span.seen{background:#e4f2cf;color:#4f7a1f}

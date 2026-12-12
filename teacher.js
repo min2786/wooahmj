@@ -177,10 +177,10 @@
       const A = r.areas || {}, bar = (n, a, tip) => { if (!a) return `<div><b>${n}</b><i><u class="g" style="width:0"></u></i><em>아직 없음</em></div>`;
         const w = Math.round(a.correct / a.answers * 100); return `<div><b>${n}</b><i><u class="${w < 50 ? 'r' : w < 75 ? 'y' : 'g'}" style="width:${w}%"></u></i><em>맞힘 ${w}% · ${a.answers}번${tip ? ' · ' + tip : ''}</em></div>`; };
       box.innerHTML = `<h3><span class="nw">📘 영어 교재</span> <small class="logsub">GK001 · Time ${r.completed}/${r.total}까지${r.next ? ` · 다음 Time ${r.next.time} '${esc(r.next.sounds)}'${r.next.story ? ' ' + esc(r.next.story) : ''}` : ' · 다 했어요!'}</small></h3>
-        <p class="tnone">영어 코스 칸이 이 교재를 따라가요: 배운 회차를 복습하고, 다음 시간 소리를 1문제 미리 봐요.</p>
-        <div class="glv">${r.units.map(u => `<span class="${u.learned ? 'on' : r.next && u.time === r.next.time ? 'cur' : ''}" title="${esc(u.story || '')}${u.done ? ' · ' + u.done : ''}">${u.time} ${esc(u.sounds)}${u.test ? ' 📝' : ''}</span>`).join('')}</div>
+        <p class="tnone">영어 코스 칸이 이 교재를 따라가요: 이번에 배운 회차를 복습하고, 다음 시간 소리를 1문제 미리 봐요.${r.seen_through > r.completed ? ` 연두색은 예전에 한 번 배운 회차(~Time ${r.seen_through})라 가끔 섞어요.` : ''}</p>
+        <div class="glv">${r.units.map(u => `<span class="${u.learned ? 'on' : r.next && u.time === r.next.time ? 'cur' : u.seen ? 'seen' : ''}" title="${esc(u.story || '')}${u.done ? ' · ' + u.done : ''}">${u.time} ${esc(u.sounds)}${u.test ? ' 📝' : ''}</span>`).join('')}</div>
         <h4 class="th4">어디가 약한지 <small class="logsub">최근 처음 답 기준 · 공책 글씨 관찰도 들어 있어요</small></h4>
-        <div class="dbars">${bar('철자', A.spell)}${bar('띄어 쓰기', A.order)}${bar('짧은 모음', A.vowel)}${bar('대문자', A.caps)}</div>
+        <div class="dbars">${bar('낱말 뜻', A.wmean)}${bar('철자', A.spell)}${bar('띄어 쓰기', A.order)}${bar('짧은 모음', A.vowel)}${bar('대문자', A.caps)}</div>
         ${r.weak.length ? `<div class="skl"><em class="r">도움 필요</em>${r.weak.slice(0, 8).map(w => `<span class="skt">${esc(w.label)}</span>`).join('')}</div>` : ''}
         <h4 class="th4">진도 고치기 <small class="logsub">학원에서 쉬거나 더 나갔을 때만 · 📝 = 성취도 평가</small></h4>
         <div class="dlist tbset"><label>Time <input id="tbN" type="number" min="0" max="${r.total}" value="${r.completed}"></label><span>까지 했어요</span>

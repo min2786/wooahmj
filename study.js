@@ -182,6 +182,8 @@
       $('qHelp').innerHTML = `<span class="teach"><b>먼저 알아봐요</b>${it.teach.show ? `<i class="tshow">${esc(it.teach.show)}</i>` : ''}${esc(it.teach.text_ko)}<button class="tsay" id="tSay">🔊 들어 보기</button></span>`;
       $('tSay').onclick = () => say(it.teach.speak, 'en');
     } else if (it.prereq) $('qHelp').innerHTML = `한 걸음 쉬운 것부터 해 봐요!<br><small>${esc(it.prereq)}를 위한 연습이에요</small>`;
+    else if (it.type === 'order') $('qHelp').innerHTML = '🔊를 눌러 문장을 듣고, 낱말 카드를 차례로 눌러요<br><b>낱말과 낱말 사이는 한 칸 띄어요!</b>';
+    if (it.type === 'order') renderOrder(it);
     q.tried = [];
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
     if (it.lang === 'en') { prefetch([it.say, ...(it.clang === 'en' ? it.choices : []), ...(it.teach ? [it.teach.speak] : [])], 'en'); }
@@ -210,9 +212,25 @@
     $('sRe').textContent = q.missed.filter(Boolean).length;
     $('sSt').textContent = q.results.filter(r => r === null).length;
   }
-  async function answer(btn) {
+  // 문장 만들기: 낱말 카드를 차례로 눌러 줄에 놓기 (누른 카드를 다시 누르면 빼기) → 띄어쓰기 연습
+  function renderOrder(it) {
+    it.built = [];
+    const box = $('qChoices'); box.className = 'choices order';
+    const draw = () => {
+      const full = it.built.length === it.choices.length;
+      box.innerHTML = `<div class="obuild">${it.built.length ? it.built.map((k, j) => `<button class="ow placed" data-j="${j}">${esc(it.choices[k])}</button>`).join('') : '<span class="oph">여기에 낱말이 차례로 놓여요</span>'}</div>
+        <div class="opool">${it.choices.map((c, k) => `<button class="ow" data-k="${k}"${it.built.includes(k) ? ' disabled' : ''}>${esc(c)}</button>`).join('')}</div>
+        <div class="oact"><button class="ob2" id="oClear">↺ 처음부터</button><button class="choice ook" id="oOk"${full ? '' : ' disabled'}>다 놓았어요 ✓</button></div>`;
+      box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (q.results[q.idx] !== null) return; it.built.push(+b.dataset.k); say(it.choices[+b.dataset.k], 'en'); draw(); });
+      box.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { if (q.results[q.idx] !== null) return; it.built.splice(+b.dataset.j, 1); draw(); });
+      $('oClear').onclick = () => { if (q.results[q.idx] !== null) return; it.built = []; draw(); };
+      $('oOk').onclick = () => answer($('oOk'), it.built.map(k => it.choices[k]).join(' '));
+    };
+    draw();
+  }
+  async function answer(btn, val) {
     if (btn.disabled || q.results[q.idx] !== null || q.busy) return;
-    const it = q.qs[q.idx], pickv = it.open ? '' : it.choices[+btn.dataset.i];
+    const it = q.qs[q.idx], pickv = val !== undefined ? val : it.open ? '' : it.choices[+btn.dataset.i];
     let right;
     if (q.mode) {
       q.busy = true; btn.classList.add('wait');
@@ -231,7 +249,7 @@
     if (right) {
       q.results[q.idx] = !q.missed[q.idx];
       btn.classList.add('right');
-      $('qChoices').querySelectorAll('.choice').forEach(b => b.disabled = true);
+      $('qChoices').querySelectorAll('.choice, .ow, .ob2').forEach(b => b.disabled = true);
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback';
       $('qFeedText').textContent = q.missed[q.idx] ? '👏 맞았어요! 다시 도전해서 해냈어요' : '🎉 정답이에요! 정말 잘했어요';
       if (it.follow) $('qHelp').innerHTML = `🗣️ <b>말해 볼까요?</b><br>${esc(it.follow)}`;
@@ -246,6 +264,7 @@
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback retry';
       $('qFeedText').textContent = '🤔 다시 한번 골라 볼까요?'; $('qNext').textContent = '힌트 보기';
       $('qHelp').innerText = it.hint; if (q.mode) q.hinted[q.idx] = true;
+      if (it.type === 'order') { $('qFeedText').textContent = '🤔 순서를 다시 맞춰 볼까요?'; setTimeout(() => { if (q && q.qs[q.idx] === it && q.results[q.idx] === null) renderOrder(it); }, 900); }
       saveSession(); score();
     }
   }
@@ -544,7 +563,7 @@
     const r = await engStart('/api/engine/eng/start', { unit }, btn); if (!r) return;
     engQuiz('eng', r.set, `영어 놀이 · ${r.title}`, r.items.map(x => ({
       prompt: x.prompt, pic: x.show === '🔊' ? '🔊 눌러서 들어요' : x.show, picKind: x.show === '🔊' ? 'listen' : EMOJI_ONLY(x.show) ? 'emoji' : 'big',
-      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, teach: x.teach, support: x.support, prereq: x.prereq,
+      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, teach: x.teach, support: x.support, prereq: x.prereq, type: x.type, preview: x.preview,
       hint: x.hint || (x.speak ? '🔊를 눌러 다시 들어 볼까요?' : '그림을 다시 보고 골라 봐요') })), { unit });
   }
   async function engStart(path, body, btn) {

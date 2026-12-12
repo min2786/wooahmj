@@ -166,7 +166,33 @@
       SK == null ? '<p class="tnone">🖥️ 집 컴퓨터가 꺼져 있어서 불러오지 못했어요</p>'
       : !Object.keys(SK).length ? '<p class="tnone">아직 기록이 쌓이는 중이에요. 영어·국어·교재 문제를 풀면 여기에 나타나요.</p>'
       : order.filter(k => SK[k]).map(k => subj(SK[k])).join('')}</section>`;
-    $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${dictCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    const tbCard = kid !== 'inwoo' ? '' : `<section class="card dictcard" id="tbCard" style="margin-top:14px"><h3>📘 학원 영어 교재 <small class="logsub">불러오는 중…</small></h3></section>`;
+    $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    if (kid === 'inwoo') loadTextbook();
+    async function loadTextbook() {
+      const box = $('tbCard'); if (!box) return;
+      const r = await Auth.call('/api/parent/textbook');
+      if (r.status === 401) return Auth.expired();
+      if (!r.ok || !r.available) { box.innerHTML = `<h3>📘 학원 영어 교재 <small class="logsub">${r.status === 503 ? '집 컴퓨터가 켜져 있을 때 보여요' : '아직 교재가 없어요 · 교재 사진을 채팅으로 Claude에게 보내면 넣어 드려요'}</small></h3>`; return; }
+      const A = r.areas || {}, bar = (n, a, tip) => { if (!a) return `<div><b>${n}</b><i><u class="g" style="width:0"></u></i><em>아직 없음</em></div>`;
+        const w = Math.round(a.correct / a.answers * 100); return `<div><b>${n}</b><i><u class="${w < 50 ? 'r' : w < 75 ? 'y' : 'g'}" style="width:${w}%"></u></i><em>맞힘 ${w}% · ${a.answers}번${tip ? ' · ' + tip : ''}</em></div>`; };
+      box.innerHTML = `<h3><span class="nw">📘 영어 교재</span> <small class="logsub">GK001 · Time ${r.completed}/${r.total}까지${r.next ? ` · 다음 Time ${r.next.time} '${esc(r.next.sounds)}'${r.next.story ? ' ' + esc(r.next.story) : ''}` : ' · 다 했어요!'}</small></h3>
+        <p class="tnone">영어 코스 칸이 이 교재를 따라가요: 배운 회차를 복습하고, 다음 시간 소리를 1문제 미리 봐요.</p>
+        <div class="glv">${r.units.map(u => `<span class="${u.learned ? 'on' : r.next && u.time === r.next.time ? 'cur' : ''}" title="${esc(u.story || '')}${u.done ? ' · ' + u.done : ''}">${u.time} ${esc(u.sounds)}${u.test ? ' 📝' : ''}</span>`).join('')}</div>
+        <h4 class="th4">어디가 약한지 <small class="logsub">최근 처음 답 기준 · 공책 글씨 관찰도 들어 있어요</small></h4>
+        <div class="dbars">${bar('철자', A.spell)}${bar('띄어 쓰기', A.order)}${bar('짧은 모음', A.vowel)}${bar('대문자', A.caps)}</div>
+        ${r.weak.length ? `<div class="skl"><em class="r">도움 필요</em>${r.weak.slice(0, 8).map(w => `<span class="skt">${esc(w.label)}</span>`).join('')}</div>` : ''}
+        <h4 class="th4">진도 고치기 <small class="logsub">학원에서 쉬거나 더 나갔을 때만 · 📝 = 성취도 평가</small></h4>
+        <div class="dlist tbset"><label>Time <input id="tbN" type="number" min="0" max="${r.total}" value="${r.completed}"></label><span>까지 했어요</span>
+          <label class="tbauto"><input type="checkbox" id="tbAuto"${r.auto_weekday ? ' checked' : ''}> 평일마다 1회차씩 저절로 넘기기</label>
+          <button class="savebtn" id="tbSave">저장</button></div>`;
+      $('tbSave').onclick = async () => {
+        const n = Number($('tbN').value), q = await Auth.call('/api/parent/textbook', { method: 'PUT', body: { completed: n, auto_weekday: $('tbAuto').checked } });
+        if (q.status === 401) return Auth.expired();
+        if (!q.ok) { toast(q.status === 503 ? '집 컴퓨터가 꺼져 있어서 저장하지 못했어요' : '저장하지 못했어요'); return; }
+        toast(`Time ${n}까지 했어요로 저장했어요`); loadTextbook();
+      };
+    }
     const dSave = async (extra) => {
       const lv = Number($('dLv').value), r = await Auth.call('/api/parent/dictation', { method: 'PUT', body: { level: lv, text: $('dTxt').value, ...extra } });
       if (r.status === 401) return Auth.expired();

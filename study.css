@@ -308,3 +308,17 @@
 .dcard .dbtns{margin-top:14px}
 @media(max-width:760px){.ccc{grid-template-columns:repeat(2,1fr)}.bigsay{width:130px;height:130px;font-size:54px}.dw b{font-size:24px}.dictgo{margin-left:0;width:100%}.lbar{grid-template-columns:80px auto}.lbar .lt i{width:24px}}
 .newsec .engic{font-size:34px;width:62px;height:62px;display:grid;place-items:center;border-radius:18px;flex:none}
+
+/* 문장 만들기 (낱말 카드) */
+.choices.order{display:flex;flex-direction:column;gap:14px;max-width:760px}
+.obuild{min-height:78px;border:2px dashed #f0cdbb;border-radius:20px;background:#fffaf3;padding:10px 12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.obuild .oph{color:#b99a87;font:19px 'Gowun Dodum';padding:0 6px}
+.opool{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.ow{font:28px Jua;color:#56280f;background:#fff;border:2px solid #f0cdbb;border-radius:16px;padding:10px 18px;min-height:58px;cursor:pointer;box-shadow:0 3px 8px #64483315;transition:.12s}
+.ow:hover:not(:disabled){border-color:#ff9b80;transform:translateY(-2px)}
+.ow:disabled{opacity:.28;cursor:default;box-shadow:none}
+.ow.placed{background:#fff3e0;border-color:#ffb27a}
+.oact{display:flex;gap:12px;justify-content:center;align-items:center}
+.ob2{font:19px 'Gowun Dodum';font-weight:bold;color:#8a5a3d;background:#fff;border:2px solid #ead6c8;border-radius:16px;padding:12px 16px;cursor:pointer}
+.choice.ook{min-height:64px;font-size:26px;padding:6px 26px;flex:1;max-width:320px}
+@media(max-width:760px){.ow{font-size:23px;padding:8px 13px;min-height:50px}.obuild{min-height:66px;gap:9px}.choice.ook{font-size:22px;min-height:58px}}

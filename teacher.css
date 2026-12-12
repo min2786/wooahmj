@@ -80,3 +80,6 @@
 .dlbtns{display:flex;gap:8px;flex-wrap:wrap}.savebtn.alt{background:#fff;color:#8a3a1c;border:1px solid #f0c4ac}
 .glv{display:flex;gap:6px;flex-wrap:wrap}.glv span{font:14px Jua;border-radius:10px;padding:4px 10px;background:#f3ece4;color:#6b4b36}.glv span.on{background:#7ab52b;color:#fff}.glv span.cur{background:#ff7657;color:#fff}
 @media(max-width:760px){.dbars div{grid-template-columns:110px 1fr 90px}}
+
+.tbset{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.tbset input[type=checkbox]{width:18px;height:18px;margin:0;flex:0 0 18px}.tbset .savebtn{width:auto;flex:0 0 auto;padding:9px 22px;margin:0 0 0 auto}.tbset input[type=number]{width:70px}.tbset .tbauto{display:flex;align-items:center;gap:6px;font-size:14px;color:#6d4c39}
+.nw{white-space:nowrap;flex:0 0 auto}

@@ -386,6 +386,20 @@ async function pointsApi(req, env, path, u, ctx) {
     try { const r = await engineFetch(env, path2, init, { timeoutMs: 8000 }); return r.ok ? json({ ok: true, ...(await r.json()) }) : json({ error: 'engine_refused' }, 422); }
     catch { return json({ error: 'engine_off' }, 503); }
   }
+  // 학원 영어 교재 진도 (인우): 보기 · 고치기 (몇 회차까지 했는지, 평일마다 자동으로 넘기기)
+  if (path === '/api/parent/textbook' && (m === 'GET' || m === 'PUT')) {
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    const pid = ENGINE_PROFILE.inwoo;
+    let init = {}, p2 = `/api/v1/textbook/status/${pid}`;
+    if (m === 'PUT') {
+      const b = await body(req), n = Number(b.completed);
+      if (!Number.isInteger(n) || n < 0 || n > 200) return json({ error: 'bad_request' }, 400);
+      p2 = `/api/v1/textbook/progress/${pid}`;
+      init = { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ completed: n, auto_weekday: b.auto_weekday !== false }) };
+    }
+    try { const r = await engineFetch(env, p2, init, { timeoutMs: 8000 }); return r.ok ? json({ ok: true, ...(await r.json()) }) : json({ error: 'engine_refused' }, 422); }
+    catch { return json({ error: 'engine_off' }, 503); }
+  }
   // 선행 허용 (계산 단계, 0~2학년 앞까지) — 엔진에 저장
   if (path === '/api/parent/advance' && m === 'POST') {
     const b = await body(req), uid = String(b.user || ''), n = Number(b.advance);
@@ -461,7 +475,11 @@ async function buildCourse(env, u, n) {
     // 0) 매일 받아쓰기 (5문장)
     slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: '매일 받아쓰기', sub: '듣고 공책에 써요' });
     // 1) 도전: 엔진이 본 약점 → 복습할 때 → 아직 안 한 국어 주제
-    const kw = recOf(sum, 'ko', 'weak'), ew = recOf(sum, 'en', 'weak'), lw = recOf(sum, 'life', 'weak'), ww = recOf(sum, 'wise', 'weak');
+    // 학원 교재가 들어와 있으면 영어 칸이 매일 교재를 따라가므로, 도전 칸에는 교재를 다시 넣지 않음
+    let tb = null;
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/textbook/status/' + ENGINE_PROFILE[u.id], undefined, 5000); if (ok && d.available) tb = d; } catch {}
+    const ew0 = recOf(sum, 'en', 'weak'), ew = tb && ew0 === 'gk001' ? null : ew0;
+    const kw = recOf(sum, 'ko', 'weak'), lw = recOf(sum, 'life', 'weak'), ww = recOf(sum, 'wise', 'weak');
     const playSlot = (subj, unit, tag, label) => { const t = PLAY_SUBJ[subj][1].find(x => x[0] === unit); return t && { kind: 'play', key: `${subj}.${unit}`, title: `${PLAY_SUBJ[subj][0]} · ${t[1]}`, icon: t[2], tag, label, sub: '6문제' }; };
     let ch = kw ? korSlot(kw, 'ch', '지난번에 어려웠던 주제') : ew ? engSlot(ew, 'ch', '지난번에 어려웠던 것')
       : lw ? playSlot('life', lw, 'ch', '지난번에 어려웠던 것') : ww ? playSlot('wise', ww, 'ch', '지난번에 어려웠던 것') : null;
@@ -477,10 +495,11 @@ async function buildCourse(env, u, n) {
       if (d.topics?.multiplication?.current_level || d.topics?.multiplication?.next_start_level) topics = ['multiplication', ...topics]; } catch {}
     const topic = topics.sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
     slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: '새로 배우기', sub: '10문제' });
-    // 3) 매일 영어 (도전 칸이 이미 영어면 다른 단원)
+    // 3) 매일 영어: 학원 교재가 들어와 있으면 교재 진도(복습 + 다음 시간 미리 보기), 아니면 복습할 단원 (도전 칸과 겹치지 않게)
     const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);
-    const eu = [ed, ef, 'colors', 'animals'].find(x => x && !(ch.kind === 'eng' && ch.key === x));
-    slots.push(engSlot(eu, 'lk', ed && eu === ed ? '복습할 때가 됐어요' : '매일 영어'));
+    const eu = [tb && 'gk001', ed, ef, 'colors', 'animals'].find(x => x && !(ch.kind === 'eng' && ch.key === x));
+    if (eu === 'gk001') slots.push({ ...engSlot('gk001', 'lk', tb.next ? `Time ${tb.next.time} 미리 보기` : '교재 복습'), sub: `Time ${tb.completed}까지 복습 · 8문제` });
+    else slots.push(engSlot(eu, 'lk', ed && eu === ed ? '복습할 때가 됐어요' : '매일 영어'));
   }
   return slots.filter(Boolean).slice(0, n).map(x => ({ ...x, done: false, stars: null }));
 }
@@ -547,7 +566,9 @@ const KOR_TOPICS = [
 const KOR_OPEN = new Set(['[2국01-04]', '[2국02-01]', '[2국05-02]', '[2국03-02]']);   // 말로 답하는 주제
 const NURI_X2 = 2;
 const ENG_UNITS = [['abc1', '알파벳 A~M', '🔤'], ['abc2', '알파벳 N~Z', '🔡'], ['sound', '첫소리 찾기', '👂'], ['animals', '동물', '🐶'], ['colors', '색깔', '🎨'],
-  ['numbers', '숫자 1~10', '🔢'], ['food', '과일·음식', '🍎'], ['body', '내 몸', '✋'], ['things', '내 물건', '🎒'], ['hello', '인사말', '👋']];   // 아인이 놀이 1개 = 1P
+  ['numbers', '숫자 1~10', '🔢'], ['food', '과일·음식', '🍎'], ['body', '내 몸', '✋'], ['things', '내 물건', '🎒'], ['hello', '인사말', '👋'],
+  ['gk001', '교재 영어', '📘']];   // gk001: 인우 학원 교재(GK001) 진도 따라가기 — 인우만
+const TEXTBOOK_KIDS = new Set(['inwoo']);   // 아인이 놀이 1개 = 1P
 const LIFE_UNITS = [['clock_hour', '시계: 몇 시', '🕐'], ['clock_half', '시계: 몇 시 30분', '🕜'], ['clock_5', '시계: 5분 단위', '⏰'],
   ['money1', '돈 세기: 10원·100원', '🪙'], ['money2', '돈 세기: 500원·1000원', '💵'], ['length', '길이 비교', '📏']];
 const WISE_UNITS = [['school', '학교', '🏫'], ['people', '사람들', '👨‍👩‍👧'], ['country', '우리나라', '🇰🇷'], ['explore', '탐험(계절·자연)', '🔍']];
@@ -594,7 +615,7 @@ async function engUnits(env, uid, sum) {
   const done = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'eng' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 100").bind(uid).all()).results
     .map(r => JSON.parse(r.meta).unit);
   const en = sum?.subjects?.en, recs = en?.recommended_units || [];
-  return ENG_UNITS.map(([unit, title, icon]) => ({ unit, title, icon, done: done.filter(x => x === unit).length,
+  return ENG_UNITS.filter(([unit]) => unit !== 'gk001' || TEXTBOOK_KIDS.has(uid)).map(([unit, title, icon]) => ({ unit, title, icon, done: done.filter(x => x === unit).length,
     rec: recs.includes(unit) ? ((en.units[unit]?.weak || 0) ? 'weak' : 'due') : null }));
 }
 async function engineStudyApi(req, env, path, u, ctx) {
@@ -745,7 +766,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
   // ── 영어 놀이 (두 아이 모두, 정식 교과 전 듣기·그림 놀이) ──
   if (path === '/api/engine/eng/start' && m === 'POST') {
     const b = await body(req), unit = String(b.unit || '');
-    if (!ENG_UNITS.some(x => x[0] === unit)) return json({ error: 'bad_request' }, 400);
+    if (!ENG_UNITS.some(x => x[0] === unit) || (unit === 'gk001' && !TEXTBOOK_KIDS.has(u.id))) return json({ error: 'bad_request' }, 400);
     const gate = await courseGate(env, u, 'eng', unit); if (gate) return gate;
     let res;
     try { res = await engineJson(env, u.id, '/api/v1/english/generate', { profile_id: pid, unit, count: 8 }); }
@@ -759,7 +780,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
       JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, meaning: x.meaning_ko || null, after: x.after_speak || null,
         skill: x.skill_id || null, label: x.skill_label || null, unit: x.unit || unit })))).run();
     return json({ set: id, unit, title: res.d.title, icon: res.d.icon, stage: res.d.stage,
-      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang, review: !!x.review,
+      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang, review: !!x.review, preview: !!x.preview,
         support: x.support || 0, teach: x.teach || null, hint: x.hint_ko || null, prereq: x.prereq_of || null })) });
   }
   if (path === '/api/engine/eng/answer' && m === 'POST') {

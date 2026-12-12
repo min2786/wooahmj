@@ -133,3 +133,7 @@
 #report .ev{display:block}#report .ev .h{justify-content:flex-start}
 .gact .savebtn,.rec .savebtn,.gman .savebtn{width:auto;flex:0 0 auto;margin:0}
 @media(max-width:640px){#report .card h3{display:block}#report .card h3 small{display:block;margin:3px 0 0}.kpi .v{font-size:28px}}
+.rgroup{border:1px solid #f1e0d4;border-radius:16px;padding:6px 10px 2px;margin:10px 0;background:#fffdfa}
+.rgh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 2px 6px}.rgh b{font:16px Jua;color:#6b4b36}.rgh span{font-size:12.5px;color:#9a7a66}
+.rgh .zipgo{margin-left:auto;width:auto;padding:6px 12px;font-size:14px}
+.zfiles{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.zfiles span{font-size:13px;background:#fff4ec;border-radius:10px;padding:4px 9px}.zfiles b{font-family:Jua;color:#c2401f;margin-right:5px}

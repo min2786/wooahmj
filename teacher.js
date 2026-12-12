@@ -346,10 +346,10 @@
     <section class="card"><h3>🖼️ 그림 요청함 <small class="logsub">많이 기다리는 순서</small></h3>
       <div class="addreq"><input id="aqLabel" maxlength="40" placeholder="필요한 그림 이름 (예: 손수건, 곰돌이 웃는 얼굴)"><select id="aqKind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select><button class="savebtn" id="aqAdd">요청 추가</button></div>
       ${objReq.length > 1 ? `<div class="sheetbar"><span>보기 그림·표정은 여러 개를 골라 <b>한 장에 같이</b> 만들 수 있어요 (최대 9개)</span><button class="savebtn" id="sheetGo" ${picked.size ? '' : 'disabled'}>선택한 ${picked.size}개 한 장으로 만들기</button></div>` : ''}
-      ${lib.reqs.length ? lib.reqs.map(r => `<div class="req" data-id="${r.request_id}">
+      ${lib.reqs.length ? reqGroups().map(([g, rs]) => `<div class="rgroup"><div class="rgh"><b>${esc(g)}</b><span>${rs.length}개</span>${rs.length > 1 ? `<button class="savebtn zipgo" data-g="${esc(g)}">📦 ${rs.length}개 한 번에 (ZIP)</button>` : ''}</div>${rs.map(r => `<div class="req" data-id="${r.request_id}">
         ${(r.kind === 'object' || r.kind === 'face') && objReq.length > 1 ? `<input type="checkbox" class="pick" ${picked.has(r.request_id) ? 'checked' : ''} aria-label="한 장에 같이 만들기">` : '<span></span>'}
         <div>${r.preview ? `<a href="#" class="qlink" data-act="prev" title="이 그림이 들어갈 문제 미리 보기">🔍 ${esc(r.label)}</a>` : `<b>${esc(r.label)}</b>`}<p>${kindTag(r.kind)} 문제 ${r.need_count}개가 기다려요${r.contexts?.length ? ' · ' + esc(r.contexts.slice(-2).join(', ')) : ''}${r.avoid ? ` · 정답(${esc(r.avoid)})이 드러나지 않게` : ''}${r.waiting_review ? ' · <em>올린 그림 승인 대기</em>' : ''}</p></div>
-        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><button data-act="paste" class="pastebtn" title="ChatGPT에서 '이미지 복사'한 그림을 바로 붙여 넣어요">📥 붙여넣기</button><label class="up">⬆️ 파일<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')
+        <div class="bt"><button data-act="copy">📋 프롬프트 복사</button><button data-act="paste" class="pastebtn" title="ChatGPT에서 '이미지 복사'한 그림을 바로 붙여 넣어요">📥 붙여넣기</button><label class="up">⬆️ 파일<input type="file" accept="image/*" data-act="up" hidden></label><button data-act="dismiss" title="이 그림은 만들지 않기">✕</button></div></div>`).join('')}</div>`).join('')
         : '<p class="tnone">기다리는 요청이 없어요. 문제를 풀다가 그림이 필요하면 여기에 자동으로 쌓여요.</p>'}
     </section>
     <section class="card" style="margin-top:14px"><h3>✅ 승인 기다리는 그림 <small class="logsub">${lib.checklist.map(esc).join(' · ')}</small></h3>
@@ -383,11 +383,42 @@
       row.querySelector('[data-act=up]').onchange = async e => { const f = e.target.files[0]; if (!f) return; await upload('/assets', { request_id: r.request_id }, f); };
     });
     const sg = $('sheetGo'); if (sg) sg.onclick = sheetFlow;
+    $('author').querySelectorAll('.zipgo').forEach(b => b.onclick = () => zipFlow(reqGroups().find(([g]) => g === b.dataset.g)?.[1] || []));
     $('author').querySelectorAll('.pcard').forEach(card => card.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       b.disabled = true;
       const r = await L(`/assets/${card.dataset.id}/review`, { method: 'POST', body: { decision: b.dataset.act, label: card.querySelector('.plabel').value.trim() || undefined } });
       toast(r.asset ? (b.dataset.act === 'approve' ? '승인했어요. 이제 문제에 들어가요' : '다시 만들기로 했어요') : '저장하지 못했어요'); renderAuthor();
     }));
+  }
+  // 같은 묶음(문제 주제 · 그림 종류)끼리 모아 한 번에 요청 — 화풍·색감을 맞추기 쉬움
+  function reqGroups() {
+    const m = new Map();
+    for (const r of lib.reqs) { const g = `${r.contexts?.[r.contexts.length - 1] || '기타'} · ${KIND[r.kind]?.[0] || r.kind}`; if (!m.has(g)) m.set(g, []); m.get(g).push(r); }
+    return [...m.entries()].sort((a, b) => b[1].length - a[1].length);
+  }
+  async function zipFlow(rs) {
+    rs = rs.slice(0, 30);
+    const p = await L('/requests/zip-prompt', { method: 'POST', body: { request_ids: rs.map(r => r.request_id) } });
+    if (p.status === 401) return Auth.expired();
+    if (!p.prompt) return toast(p.status === 503 ? '집 컴퓨터가 꺼져 있어요' : '프롬프트를 만들지 못했어요');
+    const bg = document.createElement('div'); bg.className = 'modalbg open';
+    bg.innerHTML = `<div class="modal sheetm"><button class="close" aria-label="닫기">✕</button><h2>📦 <em>${rs.length}개</em> 한 번에 만들기</h2>
+      <p class="sub">① 프롬프트를 ChatGPT에 붙여 넣고 ② 받은 <b>ZIP을 그대로</b> 올리면 파일 번호(01, 02…)대로 요청에 넣어 드려요. 번호가 없으면 파일 이름 → 순서로 짝지어요.</p>
+      <div class="zfiles">${p.files.map(f => `<span><b>${f.file}</b>${esc(f.label)}</span>`).join('')}</div>
+      <textarea readonly rows="7">${esc(p.prompt)}</textarea>
+      <div class="enbtns"><button class="b1" data-x="copy">📋 프롬프트 복사</button><label class="b2 up">⬆️ ZIP 올리기<input type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden></label></div></div>`;
+    document.body.append(bg);
+    const close = () => bg.remove();
+    bg.querySelector('.close').onclick = close; bg.onclick = e => { if (e.target === bg) close(); };
+    bg.querySelector('[data-x=copy]').onclick = () => copy(p.prompt);
+    bg.querySelector('input[type=file]').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > 60 * 1024 * 1024) return toast('60MB보다 작은 ZIP을 올려 주세요');
+      close(); toast('ZIP을 올리는 중… (그림이 많으면 조금 걸려요)');
+      const r = await L('/assets/zip', { method: 'POST', body: { zip_base64: await fileB64(f), request_ids: p.order } });
+      if (r.status === 401) return Auth.expired();
+      toast(r.assets ? r.notice : `올리지 못했어요${typeof r.detail === 'string' ? ' · ' + r.detail : ''}`); renderAuthor();
+    };
   }
   // ── 그림 붙여넣기: 프롬프트를 복사한 요청(또는 📥를 누른 요청)에 Ctrl+V / ⌘V 로 바로 올림 ──
   let pasteTo = null;

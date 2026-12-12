@@ -268,14 +268,14 @@ async function libraryApi(req, env, path, ctx) {
   const m = req.method, sub = path.slice('/api/parent/library'.length);
   if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
   const allow = [
-    ['GET', /^\/requests$/], ['POST', /^\/requests\/REQ_[0-9a-f]{10}\/dismiss$/], ['POST', /^\/requests\/sheet-prompt$/],
+    ['GET', /^\/requests$/], ['POST', /^\/requests\/REQ_[0-9a-f]{10}\/dismiss$/], ['POST', /^\/requests\/sheet-prompt$/], ['POST', /^\/requests\/zip-prompt$/], ['POST', /^\/assets\/zip$/],
     ['POST', /^\/need$/], ['GET', /^\/search$/], ['POST', /^\/assets$/], ['POST', /^\/assets\/sheet$/], ['POST', /^\/assets\/LIB_[0-9a-f]{12}\/review$/], ['GET', /^\/checklist$/],
   ];
   if (!allow.some(([mm, re]) => mm === m && re.test(sub))) return json({ error: 'not_found' }, 404);
   const qs = new URL(req.url).search;
   let r;
   try {
-    r = await engineFetch(env, '/api/v1/library' + sub + (m === 'GET' ? qs : ''), m === 'GET' ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: await req.text() }, { timeoutMs: 30000 });
+    r = await engineFetch(env, '/api/v1/library' + sub + (m === 'GET' ? qs : ''), m === 'GET' ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: await req.text() }, { timeoutMs: sub === '/assets/zip' ? 90000 : 30000 });
   } catch { return json({ error: 'engine_off' }, 503); }
   const text = await r.text();
   if (sub.endsWith('/review') && r.ok) {   // 바뀐 그림은 캐시에서 지움

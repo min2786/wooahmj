@@ -176,9 +176,14 @@
       answer(b);
     });
     $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.lang === 'en' ? '🔊를 눌러 영어를 들어 봐요!<br>보기 🔊로 하나씩 들어 볼 수도 있어요' : '천천히 읽고 골라 보세요!';
+    // 도움 단계: 먼저 알아보기 카드 (누르면 들려줌, 자동 재생 없음)
+    if (it.teach) {
+      $('qHelp').innerHTML = `<span class="teach"><b>먼저 알아봐요</b>${it.teach.show ? `<i class="tshow">${esc(it.teach.show)}</i>` : ''}${esc(it.teach.text_ko)}<button class="tsay" id="tSay">🔊 들어 보기</button></span>`;
+      $('tSay').onclick = () => say(it.teach.speak, 'en');
+    } else if (it.prereq) $('qHelp').innerHTML = `한 걸음 쉬운 것부터 해 봐요!<br><small>${esc(it.prereq)}를 위한 연습이에요</small>`;
     q.tried = [];
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
-    if (it.lang === 'en') { prefetch([it.say, ...(it.clang === 'en' ? it.choices : [])], 'en'); }
+    if (it.lang === 'en') { prefetch([it.say, ...(it.clang === 'en' ? it.choices : []), ...(it.teach ? [it.teach.speak] : [])], 'en'); }
     else prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
   }
   const JAMO = { 'ㄱ': '기역', 'ㄴ': '니은', 'ㄷ': '디귿', 'ㄹ': '리을', 'ㅁ': '미음', 'ㅂ': '비읍', 'ㅅ': '시옷', 'ㅇ': '이응', 'ㅈ': '지읒', 'ㅊ': '치읓', 'ㅋ': '키읔', 'ㅌ': '티읕', 'ㅍ': '피읖', 'ㅎ': '히읗', 'ㄲ': '쌍기역', 'ㄸ': '쌍디귿', 'ㅃ': '쌍비읍', 'ㅆ': '쌍시옷', 'ㅉ': '쌍지읒' };
@@ -411,7 +416,8 @@
     const r = await engStart('/api/engine/eng/start', { unit }, btn); if (!r) return;
     engQuiz('eng', r.set, `영어 놀이 · ${r.title}`, r.items.map(x => ({
       prompt: x.prompt, pic: x.show === '🔊' ? '🔊 눌러서 들어요' : x.show, picKind: x.show === '🔊' ? 'listen' : EMOJI_ONLY(x.show) ? 'emoji' : 'big',
-      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, hint: x.speak ? '🔊를 눌러 다시 들어 볼까요?' : '그림을 다시 보고 골라 봐요' })), { unit });
+      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, teach: x.teach, support: x.support, prereq: x.prereq,
+      hint: x.hint || (x.speak ? '🔊를 눌러 다시 들어 볼까요?' : '그림을 다시 보고 골라 봐요') })), { unit });
   }
   async function engStart(path, body, btn) {
     if (emBusy) return null; emBusy = true;

@@ -699,7 +699,8 @@ async function engineStudyApi(req, env, path, u, ctx) {
       JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, meaning: x.meaning_ko || null, after: x.after_speak || null,
         skill: x.skill_id || null, label: x.skill_label || null, unit: x.unit || unit })))).run();
     return json({ set: id, unit, title: res.d.title, icon: res.d.icon, stage: res.d.stage,
-      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang, review: !!x.review })) });
+      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang, review: !!x.review,
+        support: x.support || 0, teach: x.teach || null, hint: x.hint_ko || null, prereq: x.prereq_of || null })) });
   }
   if (path === '/api/engine/eng/answer' && m === 'POST') {
     const b = await body(req), set = await loadSet(env, u, b.set, 'eng'), i = Number(b.idx);

@@ -104,10 +104,13 @@ async function studyApi(req, env, path, u, ctx) {
     skillRecord(env, u.id, ctx, 'book', `${book}.${unit}`, [...Array(correct).fill(0).map(() => ({ ...sk, correct: true })),
       ...Array(total - correct).fill(0).map(() => ({ ...sk, correct: false }))]);
     const row = await env.DB.prepare('SELECT stars FROM progress WHERE user_id = ? AND book = ? AND unit = ?').bind(u.id, book, unit).first();
-    const g = stars >= 1 ? await grantStudy(env, u.id, book, unit, `${BOOK_NAMES[book]} ${unit}단원 완료`) : { gained_x2: 0, why: 'stars' };
+    const rules0 = await pointRules(env), fast = TOO_FAST(rules0, seconds, total);
+    const cm = !fast ? await courseMark(env, u, 'book', `${book}.${unit}`, stars) : { inCourse: false, free: false };
+    const g = fast ? { gained_x2: 0, why: 'fast' } : cm.blocked ? { gained_x2: 0, why: 'course_first' }
+      : stars >= 1 ? await grantStudy(env, u.id, book, unit, `${BOOK_NAMES[book]} ${unit}단원 완료`, cm.free) : { gained_x2: 0, why: 'stars' };
     const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
     return json({ ok: true, stars, best_stars: row.stars, unlocked_next: row.stars >= 1 && unit < BOOKS[book] ? unit + 1 : null,
-      points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
+      fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null, points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }
   return null;
 }
@@ -193,7 +196,9 @@ const KST_MIDNIGHT = () => Math.floor((Date.parse(kstDay() + 'T00:00:00Z') - 9 *
 async function pointRules(env) {
   const { results } = await env.DB.prepare('SELECT key, value FROM point_rules').all();
   const r = Object.fromEntries(results.map(x => [x.key, x.value]));
-  return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2, free_min: r.free_min ?? 10 };
+  return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2, free_min: r.free_min ?? 10,
+    course_on: r.course_on ?? 1, course_slots: r.course_slots ?? 3, course_bonus_x2: r.course_bonus_x2 ?? 4, challenge_x2: r.challenge_x2 ?? 1,
+    free_cap_x2: r.free_cap_x2 ?? 6, fast_block: r.fast_block ?? 1 };
 }
 async function pointSummary(env, uid) {
   const row = await env.DB.prepare(`SELECT
@@ -204,21 +209,25 @@ async function pointSummary(env, uid) {
 }
 // 적립: ref가 같으면 한 번만, 하루 한도까지만. 한 문장으로 처리해 동시에 와도 한도를 넘지 않음.
 // fixedX2가 없으면 '단원 완료' 규칙(unit_x2)만큼 적립
-async function grantPoints(env, uid, ref, reason, fixedX2 = null) {
+// free=true: 코스 밖 '자유 공부' — ref가 free:로 시작하고, 자유 공부 하루 상한(free_cap_x2)도 넘지 않음
+async function grantPoints(env, uid, ref, reason, fixedX2 = null, free = false) {
+  if (free) ref = 'free:' + ref;
   const r = await env.DB.prepare(`INSERT OR IGNORE INTO points_ledger (user_id, amount_x2, kind, source, reason, ref)
-      SELECT ?1, MIN(COALESCE(?5, r.unit), r.cap - t.got), 'study', 'wooahmj', ?2, ?3
-      FROM (SELECT (SELECT value FROM point_rules WHERE key = 'unit_x2') AS unit, (SELECT value FROM point_rules WHERE key = 'daily_cap_x2') AS cap) r,
-           (SELECT COALESCE(SUM(amount_x2),0) AS got FROM points_ledger WHERE user_id = ?1 AND kind = 'study' AND created_at >= ?4) t
-      WHERE COALESCE(?5, r.unit) > 0 AND r.cap - t.got > 0`).bind(uid, reason, ref, KST_MIDNIGHT(), fixedX2).run();
+      SELECT ?1, MIN(COALESCE(?5, r.unit), r.cap - t.got, CASE WHEN ?6 THEN COALESCE(r.fcap, 6) - t.fgot ELSE 9999 END), 'study', 'wooahmj', ?2, ?3
+      FROM (SELECT (SELECT value FROM point_rules WHERE key = 'unit_x2') AS unit, (SELECT value FROM point_rules WHERE key = 'daily_cap_x2') AS cap,
+                   (SELECT value FROM point_rules WHERE key = 'free_cap_x2') AS fcap) r,
+           (SELECT COALESCE(SUM(amount_x2),0) AS got, COALESCE(SUM(CASE WHEN ref LIKE 'free:%' THEN amount_x2 END),0) AS fgot
+              FROM points_ledger WHERE user_id = ?1 AND kind = 'study' AND created_at >= ?4) t
+      WHERE COALESCE(?5, r.unit) > 0 AND r.cap - t.got > 0 AND (NOT ?6 OR COALESCE(r.fcap, 6) - t.fgot > 0)`).bind(uid, reason, ref, KST_MIDNIGHT(), fixedX2, free ? 1 : 0).run();
   if (r.meta.changes) {
     const row = await env.DB.prepare('SELECT amount_x2 FROM points_ledger WHERE ref = ?').bind(ref).first();
     return { gained_x2: row.amount_x2, why: null };
   }
   const already = await env.DB.prepare('SELECT 1 FROM points_ledger WHERE ref = ?').bind(ref).first();
-  return { gained_x2: 0, why: already ? 'already' : 'cap' };
+  return { gained_x2: 0, why: already ? 'already' : free ? 'free_cap' : 'cap' };
 }
 // 단원 완료: 같은 단원은 하루 한 번
-const grantStudy = (env, uid, book, unit, reason) => grantPoints(env, uid, `study:${uid}:${book}:${unit}:${kstDay()}`, reason);
+const grantStudy = (env, uid, book, unit, reason, free = false) => grantPoints(env, uid, `study:${uid}:${book}:${unit}:${kstDay()}`, reason, null, free);
 
 
 // ── 그림 창고 (집 PC 엔진, 보호자 키로만 접근) ─────────────────────────
@@ -288,7 +297,11 @@ async function pointsApi(req, env, path, u, ctx) {
 
   if (path === '/api/parent/overview' && m === 'GET') {
     const kids = (await env.DB.prepare("SELECT id, name, nickname FROM users WHERE role = 'child' ORDER BY rowid").all()).results;
-    for (const k of kids) Object.assign(k, await pointSummary(env, k.id));
+    for (const k of kids) {
+      Object.assign(k, await pointSummary(env, k.id));
+      const c = await env.DB.prepare('SELECT slots FROM course_days WHERE user_id = ? AND day = ?').bind(k.id, kstDay()).first();
+      if (c) { const sl = JSON.parse(c.slots); k.course = { done: sl.filter(x => x.done).length, total: sl.length }; }
+    }
     const log = (await env.DB.prepare(`SELECT l.id, l.user_id, u.name, l.amount_x2, l.kind, l.source, l.reason, l.created_at,
         (SELECT SUM(amount_x2) FROM points_ledger x WHERE x.user_id = l.user_id AND x.id <= l.id) AS after_x2
       FROM points_ledger l JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 80`).all()).results;
@@ -357,7 +370,7 @@ async function pointsApi(req, env, path, u, ctx) {
     return r.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
   }
   if (path === '/api/parent/rules' && m === 'PUT') {
-    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20, free_min: 60 }, low = { free_min: 5 }, stmts = [];
+    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20, free_min: 60, course_on: 1, course_slots: 4, course_bonus_x2: 40, challenge_x2: 20, free_cap_x2: 200, fast_block: 1 }, low = { free_min: 5, course_slots: 2 }, stmts = [];
     for (const [k, max] of Object.entries(lim)) {
       if (b[k] === undefined) continue;
       const v = Number(b[k]);
@@ -371,6 +384,107 @@ async function pointsApi(req, env, path, u, ctx) {
   return null;
 }
 
+
+// ── 오늘의 공부 코스 ─────────────────────────────────────────────
+// 엔진이 본 약점(도전) · 새로 배우기 · 좋아하는 것을 섞어 하루 코스를 만듦. 코스를 마치면 완주 보너스와 자유 공부.
+// 집 컴퓨터가 꺼져 있으면 코스는 쉬고(만들지 않음) 모든 공부가 평소처럼 열림.
+const BOOK_ICON = { kor: '📖', math: '🔢', hangul: 'ㄱ', creative: '🎨' };
+const BOOK_UNIT_TITLE = { hangul: ['글자 만들기', '글자 나누기', '첫소리 찾기', '같은 글자 찾기', '낱말 완성하기'] };
+async function recentPlays(env, uid, days = 14) {
+  const rows = (await env.DB.prepare("SELECT kind, meta FROM engine_sets WHERE user_id = ? AND finished_at IS NOT NULL AND created_at >= unixepoch() - ? * 86400")
+    .bind(uid, days).all()).results;
+  const c = { math: {}, kor: {}, eng: {} };
+  for (const r of rows) {
+    const m = JSON.parse(r.meta || '{}'), k = r.kind === 'math' ? m.topic : r.kind === 'kor' ? m.standard_key : m.unit;
+    if (c[r.kind] && k) c[r.kind][k] = (c[r.kind][k] || 0) + 1;
+  }
+  return c;
+}
+const most = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+const korSlot = (key, tag, label) => { const t = KOR_TOPICS.find(x => x[0] === key); return t && { kind: 'kor', key, title: '국어 · ' + t[1], icon: t[2], tag, label, sub: '5문제' }; };
+const engSlot = (unit, tag, label) => { const t = ENG_UNITS.find(x => x[0] === unit); return t && { kind: 'eng', key: unit, title: '영어 · ' + t[1], icon: t[2], tag, label, sub: '8문제' }; };
+function recOf(sum, subj, want) {
+  const s = sum?.subjects?.[subj];
+  return (s?.recommended_units || []).find(u => want === 'weak' ? (s.units[u]?.weak || 0) > 0 : !(s.units[u]?.weak || 0)) || null;
+}
+async function buildCourse(env, u, n) {
+  const sum = await skillSummary(env, u.id), plays = await recentPlays(env, u.id), slots = [];
+  const korChoice = KOR_TOPICS.filter(t => !KOR_OPEN.has(t[0]));
+  if (u.id === 'ain') {
+    slots.push({ kind: 'nuri', key: null, title: '놀이 · 오늘의 놀이', icon: '🎈', tag: 'ch', label: '덜 해 본 영역', sub: '엄마·아빠랑 하나' });
+    const prog = (await env.DB.prepare('SELECT book, unit, stars FROM progress WHERE user_id = ?').bind(u.id).all()).results;
+    const next = b => { for (let x = 1; x <= BOOKS[b]; x++) if (!prog.some(p => p.book === b && p.unit === x && p.stars >= 1)) return x; return null; };
+    const bookSlot = b => { const x = next(b) || 1 + (prog.filter(p => p.book === b).length % BOOKS[b]);
+      return { kind: 'book', key: `${b}.${x}`, title: `${BOOK_NAMES[b]} · ${x}단원`, icon: BOOK_ICON[b], tag: 'nw', label: next(b) ? '이어서 하기' : '복습하기', sub: BOOK_UNIT_TITLE[b]?.[x - 1] || '10문제' }; };
+    slots.push(bookSlot('hangul'));
+    const ew = recOf(sum, 'en', 'weak'), ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);
+    slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '좋아하는 것'));
+    if (n >= 4) slots.push(bookSlot(['math', 'kor', 'creative'].sort((a, b) => prog.filter(p => p.book === a).length - prog.filter(p => p.book === b).length)[0]));
+  } else {
+    // 1) 도전: 엔진이 본 약점 → 복습할 때 → 아직 안 한 국어 주제
+    const kw = recOf(sum, 'ko', 'weak'), ew = recOf(sum, 'en', 'weak');
+    let ch = kw ? korSlot(kw, 'ch', '지난번에 어려웠던 주제') : ew ? engSlot(ew, 'ch', '지난번에 어려웠던 것') : null;
+    if (!ch) {
+      const kd = recOf(sum, 'ko', 'due');
+      const fresh = korChoice.find(t => !plays.kor[t[0]]) || korChoice.sort((a, b) => (plays.kor[a[0]] || 0) - (plays.kor[b[0]] || 0))[0];
+      ch = korSlot(kd || fresh[0], 'ch', kd ? '복습할 때가 됐어요' : '새 주제에 도전');
+    }
+    slots.push(ch);
+    // 2) 새로 배우기: 최근에 덜 한 계산
+    const topic = ['addition', 'subtraction'].sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
+    slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: topic === 'addition' ? '+' : '−', tag: 'nw', label: '새로 배우기', sub: '10문제' });
+    // 3) 좋아하는 것: 많이 한 과목 (도전과 다른 것)
+    const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), kf = most(plays.kor);
+    let fav = ch.kind !== 'eng' ? engSlot(ed || ef || 'colors', 'lk', ed ? '복습할 때가 됐어요' : '좋아하는 것') : korSlot(kf && kf !== ch.key ? kf : korChoice[0][0], 'lk', '좋아하는 것');
+    if (n >= 3) slots.push(fav);
+    if (n >= 4) {
+      const other = korChoice.filter(t => t[0] !== ch.key).sort((a, b) => (plays.kor[a[0]] || 0) - (plays.kor[b[0]] || 0))[0];
+      slots.push(korSlot(other[0], 'nw', '새 주제'));
+    }
+  }
+  return slots.filter(Boolean).slice(0, n).map(x => ({ ...x, done: false, stars: null }));
+}
+// 오늘 코스: 엔진이 켜져 있을 때 처음 열면 만들고, 그날은 그대로 유지
+async function courseToday(env, u, { create = true } = {}) {
+  const rules = await pointRules(env), day = kstDay();
+  if (!rules.course_on || u.role !== 'child' || !ENGINE_PROFILE[u.id]) return { required: false, reason: 'off', rules };
+  let row = await env.DB.prepare('SELECT * FROM course_days WHERE user_id = ? AND day = ?').bind(u.id, day).first();
+  if (!row && create) {
+    const st = await engineStatus(env);
+    if (!st.online) return { required: false, reason: 'engine_off', rules };
+    const slots = await buildCourse(env, u, Math.max(2, Math.min(4, rules.course_slots)));
+    await env.DB.prepare('INSERT OR IGNORE INTO course_days (user_id, day, slots) VALUES (?, ?, ?)').bind(u.id, day, JSON.stringify(slots)).run();
+    row = await env.DB.prepare('SELECT * FROM course_days WHERE user_id = ? AND day = ?').bind(u.id, day).first();
+  }
+  if (!row) return { required: false, reason: 'none', rules };
+  const slots = JSON.parse(row.slots), done = slots.filter(x => x.done).length;
+  return { required: true, day, slots, done, total: slots.length, complete: done === slots.length, bonus_granted: !!row.bonus_granted, rules };
+}
+// 시작 가능?: 코스가 남아 있으면 코스 칸만
+async function courseGate(env, u, kind, key) {
+  const c = await courseToday(env, u, { create: false });
+  if (!c.required || c.complete) return null;
+  return c.slots.some(x => !x.done && x.kind === kind && (kind === 'nuri' || x.key === key)) ? null
+    : json({ error: 'course_first', message: '오늘의 코스를 먼저 마쳐요', left: c.total - c.done }, 403);
+}
+// 세트를 마쳤을 때: 코스 칸이면 완료 표시(+도전 보너스, 다 하면 완주 보너스), 아니면 '자유 공부'
+async function courseMark(env, u, kind, key, stars) {
+  const c = await courseToday(env, u, { create: false });
+  if (!c.required) return { inCourse: false, free: false };
+  const i = c.slots.findIndex(x => !x.done && x.kind === kind && (kind === 'nuri' || x.key === key));
+  if (i < 0) return { inCourse: false, free: true, blocked: !c.complete, course: { done: c.done, total: c.total, complete: c.complete } };
+  c.slots[i].done = true; c.slots[i].stars = stars;
+  await env.DB.prepare('UPDATE course_days SET slots = ? WHERE user_id = ? AND day = ?').bind(JSON.stringify(c.slots), u.id, c.day).run();
+  const done = c.done + 1, out = { inCourse: true, free: false, slot: i, course: { done, total: c.total, complete: done === c.total } };
+  if (c.slots[i].tag === 'ch' && c.rules.challenge_x2 > 0)
+    out.challenge = await grantPoints(env, u.id, `chal:${u.id}:${c.day}:${i}`, `도전 보너스 · ${c.slots[i].title}`, c.rules.challenge_x2);
+  if (done === c.total) {
+    const g = await env.DB.prepare('UPDATE course_days SET bonus_granted = 1 WHERE user_id = ? AND day = ? AND bonus_granted = 0').bind(u.id, c.day).run();
+    if (g.meta.changes && c.rules.course_bonus_x2 > 0) out.bonus = await grantPoints(env, u.id, `course:${u.id}:${c.day}`, '오늘의 코스 완주 보너스', c.rules.course_bonus_x2);
+  }
+  return out;
+}
+const TOO_FAST = (rules, seconds, total) => !!rules.fast_block && seconds < total * 2;
 
 // ── 엔진 맞춤 문제 (인우: 수학 단계·국어 성취기준, 아인: 누리 놀이) ─────────────
 // 정답은 서버(engine_sets)에만 두고, 아이에게는 문제와 보기만 보냄
@@ -464,6 +578,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
   if (path === '/api/engine/math/start' && m === 'POST') {
     const b = await body(req), topic = String(b.topic || 'addition');
     if (!(topic in MATH_TOPICS)) return json({ error: 'bad_request' }, 400);
+    const gate = await courseGate(env, u, 'math', topic); if (gate) return gate;
     let res;
     try { res = await engineJson(env, u.id, '/api/v1/questions/generate', { profile_id: pid, topic, count: 10, word_problems: 'mix' }); }
     catch (e) { return engineErr(e); }
@@ -502,6 +617,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
   if (path === '/api/engine/kor/start' && m === 'POST') {
     const b = await body(req), t = KOR_TOPICS.find(x => x[0] === b.key);
     if (!t) return json({ error: 'bad_request' }, 400);
+    const gate = await courseGate(env, u, 'kor', t[0]); if (gate) return gate;
     let res;
     try { res = await engineJson(env, u.id, '/api/v1/curriculum/content/generate', { profile_id: pid, standard_key: t[0], count: 5 }); }
     catch (e) { return engineErr(e); }
@@ -555,15 +671,22 @@ async function engineStudyApi(req, env, path, u, ctx) {
         env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds),
       ]);
     }
-    const g = stars >= 1 ? await grantPoints(env, u.id, `study:${u.id}:${set.id}`, `${title} 완료`) : { gained_x2: 0, why: 'stars' };
+    const key = kind === 'math' ? set.meta.topic : kind === 'kor' ? set.meta.standard_key : set.meta.unit;
+    const rules0 = await pointRules(env), fast = TOO_FAST(rules0, Math.floor(Date.now() / 1000) - set.created_at, total);
+    const cm = first && !fast ? await courseMark(env, u, kind, key, stars) : { inCourse: false, free: false };
+    // 같은 주제는 하루 한 번만 포인트 · 너무 빨리 끝내면 포인트 없음 · 코스 밖은 자유 공부 상한
+    const g = fast ? { gained_x2: 0, why: 'fast' } : cm.blocked ? { gained_x2: 0, why: 'course_first' }
+      : stars >= 1 ? await grantPoints(env, u.id, `study:${u.id}:${kind}:${key}:${kstDay()}`, `${title} 완료`, null, cm.free) : { gained_x2: 0, why: 'stars' };
     const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
-    return json({ ok: true, stars, correct, total, title, points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
+    return json({ ok: true, stars, correct, total, title, fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null,
+      points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }
 
   // ── 영어 놀이 (두 아이 모두, 정식 교과 전 듣기·그림 놀이) ──
   if (path === '/api/engine/eng/start' && m === 'POST') {
     const b = await body(req), unit = String(b.unit || '');
     if (!ENG_UNITS.some(x => x[0] === unit)) return json({ error: 'bad_request' }, 400);
+    const gate = await courseGate(env, u, 'eng', unit); if (gate) return gate;
     let res;
     try { res = await engineJson(env, u.id, '/api/v1/english/generate', { profile_id: pid, unit, count: 8 }); }
     catch (e) { return engineErr(e); }
@@ -595,6 +718,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
   // ── 아인 놀이 ──
   if (path === '/api/engine/nuri/start' && m === 'POST') {
     const b = await body(req);
+    const gate = await courseGate(env, u, 'nuri', null); if (gate) return gate;
     let res;
     try { res = await engineJson(env, u.id, '/api/v1/activities/nuri/generate', { profile_id: pid, count: 3, ...(b.domain ? { domain: String(b.domain) } : {}) }); }
     catch (e) { return engineErr(e); }
@@ -614,9 +738,13 @@ async function engineStudyApi(req, env, path, u, ctx) {
       .bind(u.id, set.id, i, a.title, a.domain_ko, JSON.stringify(a.indicators)).run();
     if (ins.meta.changes && a.domain) skillRecord(env, u.id, ctx, 'nuri', null, [{ skill_id: 'nuri.' + a.domain, label: a.domain_ko || a.domain, correct: true, answer: a.title.slice(0, 60) }]);
     if (ins.meta.changes) await env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds).run();
-    const g = await grantPoints(env, u.id, `nuri:${u.id}:${set.id}:${i}`, `놀이 완료 · ${a.title}`, NURI_X2);
+    const rules0 = await pointRules(env), fast = !!rules0.fast_block && seconds < 15;   // 놀이는 15초도 안 돼 끝내면 포인트 없음
+    const cm = ins.meta.changes && !fast ? await courseMark(env, u, 'nuri', null, null) : { inCourse: false, free: false };
+    const g = fast ? { gained_x2: 0, why: 'fast' } : cm.blocked ? { gained_x2: 0, why: 'course_first' }
+      : await grantPoints(env, u.id, `nuri:${u.id}:${set.id}:${i}`, `놀이 완료 · ${a.title}`, NURI_X2, cm.free);
     const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
-    return json({ ok: true, points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
+    return json({ ok: true, fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null,
+      points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }
   return null;
 }
@@ -721,6 +849,16 @@ async function api(req, env, path, ctx) {
     return json(out);
   }
 
+  if (path === '/api/course' && m === 'GET') {
+    const u = await sessionUser(req, env);
+    if (!u) return json({ error: 'unauthorized' }, 401);
+    if (u.role !== 'child') return json({ error: 'child_only' }, 403);
+    const c = await courseToday(env, u);
+    const R = c.rules;
+    return json({ required: c.required, reason: c.reason || null, slots: c.slots || [], done: c.done || 0, total: c.total || 0, complete: !!c.complete,
+      bonus_granted: !!c.bonus_granted, rules: { course_bonus_x2: R.course_bonus_x2, challenge_x2: R.challenge_x2, free_cap_x2: R.free_cap_x2, unit_x2: R.unit_x2 },
+      free_today_x2: (await env.DB.prepare("SELECT COALESCE(SUM(amount_x2),0) AS x FROM points_ledger WHERE user_id = ? AND kind = 'study' AND ref LIKE 'free:%' AND created_at >= ?").bind(u.id, KST_MIDNIGHT()).first()).x });
+  }
   if (path === '/api/engine/status' && m === 'GET') {
     if (!(await sessionUser(req, env))) return json({ error: 'unauthorized' }, 401);
     return json(await engineStatus(env));

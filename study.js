@@ -30,7 +30,7 @@
     if (r.status === 401) return Auth.expired();
     if (r.error) { $('cont').innerHTML = '<p class="cont">기록을 불러오지 못했어요. 새로고침해 주세요.</p>'; return; }
     st = r;
-    checkEngine(); loadEngine();
+    checkEngine(); loadEngine(); loadCourse();
     if (!sel) {
       const params = new URLSearchParams(location.search).get('book');
       const last = [...st.progress].sort((a, b) => b.last_at - a.last_at)[0];
@@ -291,8 +291,12 @@
       e.innerHTML = P.gained_x2 ? `⭐ +${f(P.gained_x2)}P 받았어요! <small>오늘 ${f(P.today_x2)} / ${f(P.daily_cap_x2)}P</small>`
         : P.why === 'cap' ? `🌙 오늘 받을 포인트를 다 모았어요! <small>내일 또 받을 수 있어요 (${f(P.today_x2)} / ${f(P.daily_cap_x2)}P)</small>`
         : P.why === 'already' ? `🔁 이 단원 포인트는 오늘 이미 받았어요 <small>다른 단원을 마치면 또 받아요</small>`
+        : P.why === 'fast' ? '🐢 너무 빨리 풀었어요 <small>천천히 다시 풀면 포인트를 받아요</small>'
+        : P.why === 'course_first' ? '🗺️ 오늘의 코스를 먼저 마치면 포인트를 받아요'
+        : P.why === 'free_cap' ? '🌙 오늘 자유 공부 포인트를 다 모았어요 <small>내일 또 받아요</small>'
         : `별 1개 이상 받으면 포인트를 받아요 <small>5문제 이상 맞혀 봐요</small>`;
     } else e.hidden = true;
+    courseNews(r);
     const next = r.unlocked_next;
     $('dNext').hidden = false;
     $('dNext').textContent = next ? `${next}단원 시작 ›` : '단원 목록 ›';
@@ -304,6 +308,52 @@
     if (st) { if (local) local.stars = r.best_stars; else st.progress.push({ book, unit, stars: r.best_stars, last_at: Date.now() / 1000 }); }
   }
 
+
+  // ── 오늘의 공부 코스 ──
+  let co = null;
+  async function loadCourse() {
+    const r = await Auth.call('/api/course');
+    if (r.status === 401) return;
+    co = r.error ? null : r;
+    renderCourse();
+  }
+  const TAGS = { ch: 'ch', nw: 'nw', lk: 'lk' };
+  function renderCourse() {
+    const c = $('courseCard'), fh = $('freeHead'), on = !!(co && co.required && co.slots.length);
+    c.hidden = !on; fh.hidden = !on;
+    document.body.classList.toggle('clock', on && !co.complete);
+    if (!on) return;
+    const f = Auth.fmt, ain = Auth.user() === 'ain', cur = co.slots.findIndex(x => !x.done);
+    const path = co.slots.map((x, i) => `<span class="${x.done ? 'on' : i === cur ? 'cur' : ''}">${i + 1}</span><i class="${x.done ? 'on' : ''}"></i>`).join('') + `<span class="gift">${co.complete ? '🎉' : '🎁'}</span>`;
+    const slot = (x, i) => `<div class="cslot${x.done ? ' done' : ''}">${x.done ? '<span class="stamp">✓ 완료</span>' : ''}<span class="ctag ${TAGS[x.tag] || 'nw'}">${esc(x.label)}${x.tag === 'ch' && co.rules.challenge_x2 ? ` · +${f(co.rules.challenge_x2)}P` : ''}</span>
+      <span class="cic">${esc(x.icon)}</span><b>${esc(x.title)}</b><small>${esc(x.sub || '')}</small>
+      <button class="cgo" data-ci="${i}" ${x.done ? 'disabled' : ''}>${x.done ? `다 했어요 ${x.stars ? '⭐'.repeat(x.stars) : ''}` : '시작하기 ›'}</button></div>`;
+    c.innerHTML = `<div class="chead"><span class="flag">🗺️</span><div><h3>오늘의 <em>${ain ? '놀이' : '공부'} 코스</em></h3><p>${co.complete ? '다 했어요! 정말 멋져요' : `${co.total}칸을 다 하면 보너스! 순서는 마음대로 골라요`}</p></div><div class="cprog"><b>${co.done} / ${co.total}</b><small>칸 완료</small></div></div>
+      <div class="cpath">${path}</div><div class="cslots n${co.slots.length}">${co.slots.map(slot).join('')}</div>
+      ${co.complete ? `<div class="cdone">🎉 완주 보너스 ${co.bonus_granted ? `+${f(co.rules.course_bonus_x2)}P 받았어요!` : ''} 이제 자유 공부가 열렸어요</div>`
+        : `<div class="cbonus">🎁 코스를 다 마치면 <b>완주 보너스 +${f(co.rules.course_bonus_x2)}P</b> · 그다음 <b>자유 공부</b>가 열려요</div>`}`;
+    fh.innerHTML = co.complete ? `<h4 class="open">🔓 자유 공부 <small>오늘 자유 공부 포인트 ${f(co.free_today_x2)}P / ${f(co.rules.free_cap_x2)}P</small></h4>`
+      : `<h4>🔒 자유 공부 <small>오늘의 코스를 마치면 열려요 (${co.total - co.done}칸 남음)</small></h4>`;
+    c.querySelectorAll('[data-ci]').forEach(b => b.onclick = () => startSlot(co.slots[+b.dataset.ci], b));
+  }
+  function startSlot(x, btn) {
+    if (x.kind === 'math') return startMath(x.key, btn);
+    if (x.kind === 'kor') return startKor(x.key, btn);
+    if (x.kind === 'eng') return startEng(x.key, btn);
+    if (x.kind === 'nuri') return startNuri(btn);
+    if (x.kind === 'book') { const [b, u] = x.key.split('.'); sel = b; if (!unlocked(b, +u)) { alert('앞 단원을 먼저 마쳐요'); return; } start(b, +u); }
+  }
+  // 끝낸 뒤 코스 소식 (도전 보너스·완주 보너스·너무 빨랐을 때)
+  function courseNews(r) {
+    const f = Auth.fmt, out = [];
+    if (r.fast) out.push('🐢 너무 빨리 풀었어요. 천천히 다시 풀면 포인트를 받아요');
+    if (r.challenge?.gained_x2) out.push(`💪 도전 보너스 +${f(r.challenge.gained_x2)}P`);
+    if (r.course_bonus?.gained_x2) out.push(`🎁 오늘의 코스 완주! +${f(r.course_bonus.gained_x2)}P · 자유 공부가 열렸어요`);
+    else if (r.course && !r.course.complete && !r.fast && r.course.done) out.push(`🗺️ 코스 ${r.course.done} / ${r.course.total}칸 완료`);
+    const e = $('dEarn');
+    if (out.length) { e.hidden = false; e.innerHTML += `<div class="cnews">${out.map(esc).join('<br>')}</div>`; }
+    loadCourse();
+  }
 
   // ── 엔진 맞춤 공부 (인우: 수학 단계·국어 주제 / 아인: 오늘의 놀이) ──
   let em = null, emBusy = false;
@@ -370,6 +420,7 @@
     emBusy = false; btn.classList.remove('wait'); lab.innerHTML = old;
     if (r.status === 401) { Auth.expired(); return null; }
     if (r.status === 503) { window.WooahEngineDown(); em = { off: true }; renderEngine(); return null; }
+    if (r.error === 'course_first') { alert(`🗺️ 오늘의 코스를 먼저 해요! (${r.left}칸 남았어요)`); $('courseCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); return null; }
     if (r.error) { alert(r.message || '문제를 만들지 못했어요. 잠시 뒤에 다시 해 봐요'); return null; }
     return r;
   }
@@ -415,7 +466,7 @@
     const nm = CALL[Auth.user()] || '';
     $('dMsg').textContent = r.stars === 3 ? `${nm}, 정말 잘했어요!` : r.stars >= 1 ? `${nm}, 잘했어요!` : '조금만 더 연습해 볼까요? 절반 이상 처음에 맞히면 포인트를 받아요';
     if (done.levelUp) { $('dLevel').hidden = false; $('dLevel').innerHTML = `🎉 다음 단계로 올라갔어요!<small>${esc(done.levelUp.label_ko)}</small>`; }
-    showEarn(r.points, '처음에 절반 이상 맞히면 포인트를 받아요');
+    showEarn(r.points, '처음에 절반 이상 맞히면 포인트를 받아요'); courseNews(r);
     $('dNext').hidden = false; $('dNext').textContent = '한 번 더 풀기 ›';
     $('dNext').onclick = () => { $('done').hidden = true; const fake = document.createElement('button'); done.mode === 'math' ? startMath(done.topic, fake) : startKor(done.set && done.korKey, fake); };
     $('dRetry').textContent = '공부하기로'; $('dRetry').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); };
@@ -432,13 +483,16 @@
     e.hidden = false; e.className = 'earn' + (P.gained_x2 ? '' : ' off');
     e.innerHTML = P.gained_x2 ? `⭐ +${f(P.gained_x2)}P 받았어요! <small>오늘 ${f(P.today_x2)} / ${f(P.daily_cap_x2)}P</small>`
       : P.why === 'cap' ? `🌙 오늘 받을 포인트를 다 모았어요! <small>내일 또 받을 수 있어요 (${f(P.today_x2)} / ${f(P.daily_cap_x2)}P)</small>`
-      : P.why === 'already' ? '🔁 이 포인트는 이미 받았어요' : low;
+      : P.why === 'already' ? '🔁 이 주제 포인트는 오늘 이미 받았어요 <small>다른 주제를 하면 또 받아요</small>'
+      : P.why === 'fast' ? '🐢 너무 빨리 풀었어요 <small>천천히 다시 풀면 포인트를 받아요</small>'
+      : P.why === 'course_first' ? '🗺️ 오늘의 코스를 먼저 마치면 포인트를 받아요'
+      : P.why === 'free_cap' ? '🌙 오늘 자유 공부 포인트를 다 모았어요 <small>내일 또 받아요</small>' : low;
   }
 
   // ── 아인이 놀이: 단계마다 듣고 "다 했어요" ──
   let nu = null;
-  async function startNuri() {
-    const r = await engStart('/api/engine/nuri/start', {}, $('nuriGo')); if (!r) return;
+  async function startNuri(btn) {
+    const r = await engStart('/api/engine/nuri/start', {}, btn?.tagName ? btn : $('nuriGo')); if (!r) return;
     nu = { set: r.set, acts: r.activities, sel: 0, step: 0, done: new Set(), x2: r.nuri_x2, t0: Date.now() };
     $('app').hidden = true; $('nuri').hidden = false; window.scrollTo(0, 0); keepAwake(true);
     if (history.state?.nuri !== true) history.pushState({ nuri: true }, '');
@@ -469,7 +523,7 @@
     nu.done.add(nu.sel); nu.step = a.steps.length; renderNuri(false);
     $('dTitle').innerHTML = `놀이 <em>끝!</em>`; $('dStars').textContent = '🎉'; $('dMsg').textContent = `아인아, "${a.title}" 놀이를 끝까지 했어요!`;
     $('dLevel').hidden = true; document.querySelector('#done .sum').hidden = true;
-    showEarn(r.points, '');
+    showEarn(r.points, ''); courseNews(r);
     $('dNext').hidden = false; $('dNext').textContent = nu.done.size < nu.acts.length ? '다른 놀이 하기 ›' : '공부하기로 ›';
     $('dNext').onclick = () => { $('done').hidden = true; document.querySelector('#done .sum').hidden = false; const n = nu.acts.findIndex((_, i) => !nu.done.has(i)); if (n < 0) return closeNuri(false); nu.sel = n; nu.step = 0; nu.t0 = Date.now(); renderNuri(true); };
     $('dRetry').hidden = true;

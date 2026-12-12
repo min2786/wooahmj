@@ -13,6 +13,13 @@
 <label class="rule"><small>하루 공부 적립 한도</small><div><input id="rCap" type="number" min="0" max="100" step="0.5"><span>P 까지</span></div></label>
 <label class="rule"><small>게임 1판 (시작·다시 하기·다음 단계마다)</small><div><input id="rGame" type="number" min="0" max="10" step="0.5"><span>P 사용</span></div></label>
 <label class="rule"><small>꾸미기 공방처럼 끝없는 게임 <b class="nb">새로</b></small><div><input id="rFree" type="number" min="5" max="60" step="5"><span>분마다 게임 1판 포인트</span></div></label></div>
+<h4 class="th4 rsub">🗺️ 오늘의 공부 코스 <b class="nb">새로</b></h4>
+<div class="rules"><label class="rule"><small>오늘의 코스 먼저 하기 (켜면 코스를 마쳐야 자유 공부가 열려요)</small><div><input id="cOn" type="checkbox" class="rchk"><span id="cOnTx">켜짐</span></div></label>
+<label class="rule"><small>코스 칸 수 (약점·새 학습·좋아하는 것을 섞어요)</small><div><input id="cSlots" type="number" min="2" max="4" step="1"><span>칸</span></div></label>
+<label class="rule"><small>완주 보너스 (코스를 다 마친 날 한 번)</small><div><input id="cBonus" type="number" min="0" max="20" step="0.5"><span>P</span></div></label>
+<label class="rule"><small>도전 보너스 (코스의 '도전' 칸을 마치면)</small><div><input id="cChal" type="number" min="0" max="10" step="0.5"><span>P</span></div></label>
+<label class="rule"><small>자유 공부 하루 상한 (코스 밖 공부로 받는 포인트)</small><div><input id="cFree" type="number" min="0" max="100" step="0.5"><span>P 까지</span></div></label>
+<label class="rule"><small>너무 빠른 풀이는 포인트 없음 (한 문제 평균 2초보다 빠르면)</small><div><input id="cFast" type="checkbox" class="rchk"><span id="cFastTx">켜짐</span></div></label></div>
 <div class="rulebar"><p class="lockn">보호자가 직접 준 포인트는 하루 한도에 포함되지 않아요.</p><button class="savebtn rsave" id="rSave">규칙 저장</button></div><div class="msg" id="rMsg"></div></section>
 <section class="card"><h3>📒 포인트 기록 <small class="logsub">최근 80개</small></h3><div class="logwrap"><table class="log"><thead><tr><th>언제</th><th>누가</th><th>내용</th><th>어디서</th><th class="r">변동</th><th class="r">잔액</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
 </div>

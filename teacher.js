@@ -29,7 +29,7 @@
       const sel = reason[k.id] ?? '칭찬', custom = !REASONS.includes(sel);
       return `<section class="card kidcard" data-k="${k.id}"><div class="top"><span class="avatar ${AV[k.id] || ''}"></span><div class="nm">${esc(k.name)}<small>${esc(k.nickname || '')}</small></div>
 <div class="bal"><b class="${k.balance_x2 < 0 ? 'neg' : ''}">${f(k.balance_x2)}<i>P</i></b><small>지금 포인트 (공부방·게임장 공통)</small></div></div>
-<div class="ktoday">오늘 공부로 받은 포인트 <div class="meter"><i style="width:${pct}%;background:#f4ac32"></i></div><b>${f(k.today_x2)} / ${f(cap)}P</b></div>
+<div class="ktoday">오늘 공부로 받은 포인트 <div class="meter"><i style="width:${pct}%;background:#f4ac32"></i></div><b>${f(k.today_x2)} / ${f(cap)}P</b></div>${k.course ? `<div class="ktoday">🗺️ 오늘의 코스 <div class="meter"><i style="width:${k.course.done / k.course.total * 100}%;background:#7ab52b"></i></div><b>${k.course.done} / ${k.course.total}칸</b></div>` : ''}
 <div class="adj"><button class="minus" data-a="-2">−1</button><button class="minus" data-a="-1">−0.5</button><button class="plus" data-a="1">+0.5</button><button class="plus" data-a="2">+1</button></div>
 <div class="reasons">${REASONS.map(x => `<button data-r="${x}" aria-pressed="${x === sel}">${x}</button>`).join('')}<input type="text" maxlength="40" placeholder="✏️ 직접 쓰기" value="${custom ? esc(sel) : ''}" aria-label="${esc(k.name)} 포인트 이유 직접 쓰기"></div></section>`;
     }).join('');
@@ -41,6 +41,8 @@
     });
     const R = data.rules;
     $('rUnit').value = R.unit_x2 / 2; $('rCap').value = R.daily_cap_x2 / 2; $('rGame').value = R.game_x2 / 2; $('rFree').value = R.free_min ?? 10;
+    $('cOn').checked = !!R.course_on; $('cSlots').value = R.course_slots; $('cBonus').value = R.course_bonus_x2 / 2; $('cChal').value = R.challenge_x2 / 2;
+    $('cFree').value = R.free_cap_x2 / 2; $('cFast').checked = !!R.fast_block; syncChk();
     $('logBody').innerHTML = data.log.map(l => {
       const src = l.kind === 'parent' ? 'parent' : l.source, label = l.kind === 'parent' ? '보호자' : SRC[l.source] || l.source;
       return `<tr><td>${when(l.created_at)}</td><td>${esc(l.name)}</td><td>${esc(l.reason || '')}</td><td><span class="src ${src}">${label}</span></td>
@@ -58,13 +60,19 @@
     load();
   }
 
+  function syncChk() { $('cOnTx').textContent = $('cOn').checked ? '켜짐' : '꺼짐'; $('cFastTx').textContent = $('cFast').checked ? '켜짐' : '꺼짐'; }
+  $('cOn').onchange = syncChk; $('cFast').onchange = syncChk;
   $('rSave').onclick = async () => {
     const half = v => Math.round(parseFloat(v) * 2), m = $('rMsg');
-    const body = { unit_x2: half($('rUnit').value), daily_cap_x2: half($('rCap').value), game_x2: half($('rGame').value) };
+    const body = { unit_x2: half($('rUnit').value), daily_cap_x2: half($('rCap').value), game_x2: half($('rGame').value),
+      course_bonus_x2: half($('cBonus').value), challenge_x2: half($('cChal').value), free_cap_x2: half($('cFree').value) };
     if (Object.values(body).some(v => !Number.isFinite(v) || v < 0)) { m.className = 'msg'; m.textContent = '0 이상의 숫자를 0.5 단위로 넣어 주세요'; return; }
     const fm = Number($('rFree').value);
     if (!Number.isInteger(fm) || fm < 5 || fm > 60) { m.className = 'msg'; m.textContent = '꾸미기 시간은 5분에서 60분 사이로 넣어 주세요'; return; }
     body.free_min = fm;
+    const cs = Number($('cSlots').value);
+    if (!Number.isInteger(cs) || cs < 2 || cs > 4) { m.className = 'msg'; m.textContent = '코스 칸 수는 2~4칸으로 넣어 주세요'; return; }
+    Object.assign(body, { course_slots: cs, course_on: $('cOn').checked ? 1 : 0, fast_block: $('cFast').checked ? 1 : 0 });
     const r = await Auth.call('/api/parent/rules', { method: 'PUT', body });
     if (r.status === 401) return Auth.expired();
     m.className = r.ok ? 'msg ok' : 'msg'; m.textContent = r.ok ? '규칙을 저장했어요. 게임장에도 바로 적용돼요' : '저장하지 못했어요 (범위를 확인해 주세요)';

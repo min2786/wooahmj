@@ -232,3 +232,31 @@
 @media(min-width:761px) and (max-width:1200px){.engunits{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:760px){.engunits{grid-template-columns:1fr 1fr}.engsec .engic{width:60px;height:52px;flex-basis:60px;font-size:34px}}
 .choices.emo .choice{font-size:56px;line-height:1.1}@media(max-width:760px){.choices.emo .choice{font-size:46px}}
+/* ── 오늘의 공부 코스 ── */
+.course{background:#fffdf9;border:2px solid #ffb69c;border-radius:28px;padding:20px 22px;box-shadow:0 6px 18px #68432d14;margin-bottom:16px}
+.course .chead{display:flex;align-items:center;gap:14px}
+.course .flag{width:62px;height:62px;border-radius:18px;background:#ffe3d6;display:grid;place-items:center;font-size:34px;flex:none}
+.course h3{font:30px Jua;color:#56280f;margin:0}.course h3 em{font-style:normal;color:#e85e3f}
+.course .chead p{margin:2px 0 0;color:#6b4a3b;font-size:16px}
+.cprog{margin-left:auto;text-align:right;flex:none}.cprog b{font:28px Jua;color:#e85e3f}.cprog small{display:block;color:#8b6a55;font-size:13px}
+.cpath{display:flex;align-items:center;margin:18px 4px 14px}
+.cpath i{flex:1;height:8px;background:#f1e3d6;border-radius:4px}.cpath i.on{background:#7ab52b}
+.cpath span{width:34px;height:34px;border-radius:50%;background:#f1e3d6;display:grid;place-items:center;font:16px Jua;color:#a0826b;flex:none}
+.cpath span.on{background:#7ab52b;color:#fff}.cpath span.cur{background:#ff7657;color:#fff;box-shadow:0 0 0 5px #ffd6c8}
+.cpath span.gift{width:44px;height:44px;font-size:24px;background:#fff1c9}
+.cslots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cslots.n2{grid-template-columns:repeat(2,1fr)}.cslots.n4{grid-template-columns:repeat(4,1fr)}
+.cslot{border:2px solid #f3d4c2;border-radius:22px;padding:14px;background:#fff;position:relative;min-height:150px;display:flex;flex-direction:column;gap:6px}
+.ctag{align-self:flex-start;font:13px Jua;border-radius:10px;padding:3px 9px}
+.ctag.ch{background:#ffe1d8;color:#b23d1b}.ctag.nw{background:#e3f0ff;color:#2463a8}.ctag.lk{background:#e9f6dc;color:#47781a}
+.cic{font:34px Jua;color:#56280f;line-height:1.1}.cslot b{font:21px Jua;color:#56280f}.cslot small{color:#7b5b47;font-size:14px}
+.cgo{margin-top:auto;font:17px Jua;border:0;border-radius:14px;padding:11px;background:#ff7657;color:#fff;cursor:pointer;min-height:46px}
+.cgo.wait{opacity:.7}
+.cslot.done{background:#f3faea;border-color:#b9dd92}.cslot.done .cgo{background:#cfe8b3;color:#3f6d12;cursor:default}
+.cslot .stamp{position:absolute;right:12px;top:10px;font:15px Jua;color:#4f8a17}
+.cbonus{margin-top:14px;background:#fff6dc;border:1px dashed #f0c15a;border-radius:16px;padding:10px 14px;font-size:16px;color:#6b4a1b}.cbonus b{font-family:Jua;color:#c07b00}
+.cdone{margin-top:14px;background:linear-gradient(90deg,#e9f7d8,#fff6dc);border-radius:18px;padding:12px 16px;font:20px Jua;color:#3f6d12}
+.freehead h4{font:22px Jua;color:#7b5b47;margin:6px 6px 10px}.freehead h4 small{font:14px 'Gowun Dodum',sans-serif;color:#8b6a55;margin-left:6px}.freehead h4.open{color:#3f6d12}
+.clock #engCard,.clock .practice{filter:grayscale(.6) opacity(.5);pointer-events:none;user-select:none}
+.earn .cnews{margin-top:6px;font-size:15px;line-height:1.6}
+@media(max-width:760px){.cslots,.cslots.n4{grid-template-columns:1fr}.cslot{min-height:0}.course h3{font-size:24px}.course .flag{width:48px;height:48px;font-size:26px}.cpath span{width:28px;height:28px}}
+@media(min-width:761px) and (max-width:1100px){.cslots.n4{grid-template-columns:repeat(2,1fr)}}

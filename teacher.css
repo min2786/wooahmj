@@ -66,3 +66,5 @@
 .skc.g{background:#e6f4d6;color:#3f6d12}.skc.y{background:#fff3cf;color:#7a5a00}.skc.r{background:#ffe1d8;color:#a33a1c}.skc.b{background:#dcecfb;color:#1f5f99}
 .skl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.skl em{font:13px Jua;font-style:normal;width:62px}.skl em.r{color:#c0441f}.skl em.g{color:#4f8a17}.skl em.o{color:#b46a00}
 .skt{font-size:14px;background:#fff;border:1px solid #ecd9c9;border-radius:9px;padding:2px 8px}.skt small{color:#a08470;margin-left:5px}
+.rsub{margin:16px 0 8px}.rchk{width:26px!important;height:26px!important;accent-color:#7ab52b}
+.rsub .nb{font:12px "Gowun Dodum",sans-serif;background:#f4ac32;color:#fff;border-radius:99px;padding:0 7px;margin-left:4px;vertical-align:middle}

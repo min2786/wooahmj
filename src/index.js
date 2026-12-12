@@ -598,6 +598,24 @@ function skillRecord(env, uid, ctx, subject, unit, results) {
   const p = engineJson(env, uid, '/api/v1/skills/record', { profile_id: pid, subject, unit, results: results.slice(0, 40) }, 8000).catch(() => {});
   ctx?.waitUntil ? ctx.waitUntil(p) : null;
 }
+// 문제마다 고민 기록 (처음 답까지 시간·시도·다시 듣기·도움) → 엔진. 실패해도 아이 화면은 그대로
+function signalRecord(env, uid, ctx, kind, set, keys, sigs) {
+  const pid = ENGINE_PROFILE[uid];
+  if (!pid || !engineConfigured(env) || kind === 'dict') return;
+  const n = v => (v !== null && v !== undefined && Number.isFinite(+v) ? Math.max(0, Math.min(3600000, Math.round(+v))) : null);
+  const subject = kind === 'play' ? set.meta.subject : { math: 'math', kor: 'ko', eng: 'en' }[kind];
+  const items = set.items.map((it, i) => {
+    const g = sigs[i]; if (!g || typeof g !== 'object') return null;
+    const skill = kind === 'math' ? `math.${it.topic || set.meta.topic}` : kind === 'kor' ? 'ko.' + set.meta.standard_key : it.skill || null;
+    const label = kind === 'math' ? String(it.prompt || '').slice(0, 80) : kind === 'kor' ? String(set.meta.title || '').slice(0, 80) : (it.label || null);
+    return { skill_id: skill, label, item_type: String(kind === 'math' ? (it.format || 'math') : (it.type || kind)).slice(0, 30), correct_first: set.results[keys[i]] === 1,
+      ms_first: n(g.ms_first), ms_total: n(g.ms_total), tries: Math.min(20, n(g.tries) ?? 1), replays: Math.min(99, n(g.replays) ?? 0),
+      teach: !!g.teach, hint: !!g.hint, away_ms: n(g.away_ms) ?? 0 };
+  }).filter(Boolean).slice(0, 40);
+  if (!items.length || !subject) return;
+  const p = engineJson(env, uid, '/api/v1/signals/record', { profile_id: pid, subject, unit: String(set.meta.unit || set.meta.topic || set.meta.standard_key || '').slice(0, 60) || null, items }, 8000).catch(() => {});
+  ctx?.waitUntil ? ctx.waitUntil(p) : null;
+}
 // 엔진이 본 약점·복습 추천 (꺼져 있으면 빈 값)
 async function skillSummary(env, uid, asParent = false) {
   const pid = ENGINE_PROFILE[uid];
@@ -752,6 +770,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
         env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds),
       ]);
     }
+    if (first && Array.isArray(b.signals)) signalRecord(env, u.id, ctx, kind, set, keys, b.signals);
     const key = kind === 'math' ? set.meta.topic : kind === 'kor' ? set.meta.standard_key : kind === 'dict' ? 'dict' : kind === 'play' ? `${set.meta.subject}.${set.meta.unit}` : set.meta.unit;
     const rules0 = await pointRules(env), fast = TOO_FAST(rules0, Math.floor(Date.now() / 1000) - set.created_at, total);
     const cm = first && !fast ? await courseMark(env, u, kind, key, stars) : { inCourse: false, free: false };
@@ -777,7 +796,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const id = 'e_' + randomHex(10);
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'eng',
       JSON.stringify({ unit, title: res.d.title }),
-      JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, meaning: x.meaning_ko || null, after: x.after_speak || null,
+      JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, meaning: x.meaning_ko || null, after: x.after_speak || null, type: x.type,
         skill: x.skill_id || null, label: x.skill_label || null, unit: x.unit || unit })))).run();
     return json({ set: id, unit, title: res.d.title, icon: res.d.icon, stage: res.d.stage,
       items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang, review: !!x.review, preview: !!x.preview,

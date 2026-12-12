@@ -173,18 +173,18 @@
     $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
     if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
     $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = e => {
-      if (e.target.closest('.csay')) { e.stopPropagation(); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
+      if (e.target.closest('.csay')) { e.stopPropagation(); sigTap('replays'); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
       answer(b);
     });
     $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.lang === 'en' ? '🔊를 눌러 영어를 들어 봐요!<br>보기 🔊로 하나씩 들어 볼 수도 있어요' : it.helpText ? esc(it.helpText) : '천천히 읽고 골라 보세요!';
     // 도움 단계: 먼저 알아보기 카드 (누르면 들려줌, 자동 재생 없음)
     if (it.teach) {
       $('qHelp').innerHTML = `<span class="teach"><b>먼저 알아봐요</b>${it.teach.show ? `<i class="tshow">${esc(it.teach.show)}</i>` : ''}${esc(it.teach.text_ko)}<button class="tsay" id="tSay">🔊 들어 보기</button></span>`;
-      $('tSay').onclick = () => say(it.teach.speak, 'en');
+      $('tSay').onclick = () => { sigTap('teach'); say(it.teach.speak, 'en'); };
     } else if (it.prereq) $('qHelp').innerHTML = `한 걸음 쉬운 것부터 해 봐요!<br><small>${esc(it.prereq)}를 위한 연습이에요</small>`;
     else if (it.type === 'order') $('qHelp').innerHTML = '🔊를 눌러 문장을 듣고, 낱말 카드를 차례로 눌러요<br><b>낱말과 낱말 사이는 한 칸 띄어요!</b>';
     if (it.type === 'order') renderOrder(it);
-    q.tried = [];
+    q.tried = []; sigStart();
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌
     if (it.lang === 'en') { prefetch([it.say, ...(it.clang === 'en' ? it.choices : []), ...(it.teach ? [it.teach.speak] : [])], 'en'); }
     else prefetch([it.say, ...(it.open ? [] : it.choices.filter(hasWords).map(speakChoice))].map(t => t && speakText(t)));
@@ -246,6 +246,7 @@
       if (r.first && r.level?.decision === 'promote') q.levelUp = r.level;
       if (!right && r.first) it.hint = [r.hint_ko, r.strategy_hint?.hint_ko && `${r.strategy_hint.representation ? '[' + r.strategy_hint.representation + '] ' : ''}${r.strategy_hint.hint_ko}`].filter(Boolean).join('\n') || it.hint;
     } else right = pickv === it.answer;
+    const sg = sigNow(); if (sg) { sg.tries++; if (sg.first == null) sg.first = sigMs(sg); if (right && sg.total == null) sg.total = sigMs(sg); }
     if (right) {
       q.results[q.idx] = !q.missed[q.idx];
       btn.classList.add('right');
@@ -273,10 +274,10 @@
     if (q.idx === q.qs.length - 1) return q.mode ? engineFinish() : finish();
     q.idx++; saveSession(); show();
   };
-  $('qHint').onclick = () => { if (q.mode) q.hinted[q.idx] = true; $('qHelp').innerText = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
-  $('qSay').onclick = () => say(q.qs[q.idx].say);
+  $('qHint').onclick = () => { if (q.mode) { q.hinted[q.idx] = true; sigTap('hint'); } $('qHelp').innerText = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
+  $('qSay').onclick = () => { sigTap('replays'); say(q.qs[q.idx].say); };
   // 문제 그림(색 사각형) 전체를 눌러도 문제를 읽어 줌
-  const sayQ = () => { if (!q) return; say(q.qs[q.idx].say, q.qs[q.idx].lang); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
+  const sayQ = () => { if (!q) return; sigTap('replays'); say(q.qs[q.idx].say, q.qs[q.idx].lang); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
   $('qPic').onclick = sayQ;
   $('qPic').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sayQ(); } };
   $('qBack').onclick = () => quizBusy() ? askLeave('지금 그만하면 이 문제는 처음부터 다시 풀어야 해요.', () => closeQuiz(false)) : closeQuiz(false);
@@ -580,6 +581,20 @@
   const mathItem = x => x.format === 'word_problem'
     ? { id: x.id, prompt: '문제를 읽고 답을 골라요', pic: x.prompt, picKind: 'story', choices: x.choices, say: x.prompt, hint: '문제에서 수를 찾아 식으로 써 볼까요?' }
     : { id: x.id, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 다시 세어 볼까요?' };
+  // ── 문제마다 고민 기록 (엔진·보호자만 봄 · 아이 화면에는 시간을 보여 주지 않음) ──
+  const sigNow = () => (q?.mode && q.sig ? q.sig[q.idx] : null);
+  const sigMs = x => Math.max(0, Math.round(performance.now() - x.t0 - x.away - (x.hid ? performance.now() - x.hid : 0)));
+  function sigStart() {
+    if (!q?.mode) return; q.sig = q.sig || [];
+    if (!q.sig[q.idx]) q.sig[q.idx] = { t0: performance.now(), away: 0, hid: document.visibilityState === 'hidden' ? performance.now() : 0, first: null, total: null, tries: 0, replays: 0, teach: 0, hint: 0 };
+  }
+  const sigTap = k => { const x = sigNow(); if (x && x.total == null) x[k] = k === 'replays' ? x.replays + 1 : 1; };
+  document.addEventListener('visibilitychange', () => {
+    const x = sigNow(); if (!x || x.total != null) return;
+    if (document.visibilityState === 'hidden') x.hid = performance.now();
+    else if (x.hid) { x.away += performance.now() - x.hid; x.hid = 0; }
+  });
+  const sigList = () => (q.sig || []).map(x => x ? { ms_first: x.first, ms_total: x.total, tries: x.tries, replays: x.replays, teach: !!x.teach, hint: !!x.hint, away_ms: Math.round(x.away) } : null);
   function engQuiz(mode, set, title, items, extra = {}) {
     stopVoice();
     q = { mode, set, title, qs: items, idx: 0, results: Array(items.length).fill(null), missed: Array(items.length).fill(false), hinted: [], tried: [], elapsed: 0, t0: Date.now(), ...extra };
@@ -610,7 +625,7 @@
     $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요'; $('dEarn').hidden = true; $('dLevel').hidden = true;
     $('dTime').textContent = seconds >= 60 ? `${Math.round(seconds / 60)}분` : `${seconds}초`;
     $('done').hidden = false;
-    const r = await Auth.call('/api/engine/finish', { method: 'POST', body: { set: done.set, seconds } });
+    const r = await Auth.call('/api/engine/finish', { method: 'POST', body: { set: done.set, seconds, signals: sigList() } });
     if (r.status === 401) { $('done').hidden = true; return Auth.expired(); }
     if (!r.ok) { $('dStars').textContent = '⚠️'; $('dMsg').textContent = r.status === 503 ? '집 컴퓨터가 꺼져서 저장하지 못했어요' : '기록을 저장하지 못했어요. 다시 풀어 주세요'; $('dGain').textContent = '-'; return; }
     $('dScore').textContent = `${r.correct}/${r.total}`;

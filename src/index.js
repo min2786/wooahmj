@@ -681,12 +681,62 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const qs = (res.d.questions || []).filter(q => Array.isArray(q.choices) && q.choices.length >= 2);
     if (!qs.length) return json({ error: 'empty' }, 422);
     const id = 'm_' + randomHex(10), lv = res.d.difficulty || {};
+    // 지난번 계단에서 막혔던 곳 → 새 숫자로 몸풀기 1~2문제 (점수·단계에는 안 셈)
+    let warm = [];
+    try { const w = await engineJson(env, u.id, '/api/v1/diagnose/warmup', { profile_id: pid, topic, count: 2 }, 5000); if (w.ok) warm = (w.d.items || []).slice(0, 2); } catch {}
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'math',
-      JSON.stringify({ topic, level: lv.level, label_ko: lv.label_ko }),
+      JSON.stringify({ topic, level: lv.level, label_ko: lv.label_ko, warm: warm.map(x => ({ answer: x.answer, part: x.root_part, label: x.label_ko })) }),
       JSON.stringify(qs.map(q => ({ qid: q.question_id, answer: String(q.answer), prompt: q.prompt, format: q.format, topic: q.topic })))).run();
     return json({ set: id, topic, topic_ko: MATH_TOPICS[topic], level: { level: lv.level, index: lvIdx(topic, lv.level), label_ko: lv.label_ko }, ladder: ladderKo(topic),
       worked_examples: (res.d.worked_examples || []).slice(0, 2).map(w => ({ prompt: w.prompt, answer: w.answer, steps: w.steps, representation: w.representation })),
-      questions: qs.map(q => ({ id: q.question_id, prompt: q.prompt, choices: q.choices.map(String), format: q.format })) });
+      questions: qs.map(q => ({ id: q.question_id, prompt: q.prompt, choices: q.choices.map(String), format: q.format })),
+      warmups: warm.map(x => ({ prompt: x.prompt, choices: x.choices, why: x.why_ko })) });
+  }
+  // 몸풀기 답 (지난번 막힌 조각) — 기능 기록만
+  if (path === '/api/engine/math/warm' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'math'), i = Number(b.i);
+    const w = set?.meta?.warm?.[i];
+    if (!set || !w) return json({ error: 'bad_request' }, 400);
+    const ok = String(b.answer ?? '') === String(w.answer);
+    if (!w.done) {
+      w.done = 1; await env.DB.prepare('UPDATE engine_sets SET meta = ? WHERE id = ?').bind(JSON.stringify(set.meta), set.id).run();
+      skillRecord(env, u.id, ctx, 'math', set.meta.topic, [{ skill_id: `math.part.${set.meta.topic}.${w.part}`, label: w.label, correct: ok }]);
+    }
+    return json({ is_correct: ok });
+  }
+  // 한 걸음씩 (계산 계단): 같은 숫자로 쪼갠 쉬운 문제 → 원래 문제. 한 세트에 한 번
+  if (path === '/api/engine/math/ladder' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'math');
+    if (!set || set.finished_at) return json({ error: 'no_set' }, 404);
+    const it = set.items.find(x => x.qid === b.id);
+    if (!it || it.format === 'word_problem') return json({ error: 'bad_request' }, 400);
+    if (set.meta.ladder) return json({ error: 'used' }, 409);
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/diagnose/probes', { profile_id: pid, expression: it.prompt }, 6000); }
+    catch (e) { return engineErr(e); }
+    const d = res.d;
+    if (!res.ok || !d.steps?.length) return json({ error: 'no_ladder' }, 422);
+    set.meta.ladder = { qid: it.qid, expr: it.prompt, steps: d.steps.map(x => ({ part: x.part, prompt: x.prompt, answer: String(x.answer) })),
+      target: { prompt: d.target.prompt, answer: String(d.target.answer) }, res: [] };
+    await env.DB.prepare('UPDATE engine_sets SET meta = ? WHERE id = ?').bind(JSON.stringify(set.meta), set.id).run();
+    const pub = x => ({ prompt: x.prompt, choices: x.choices, part: x.part, label: x.label_ko, a: x.a, b: x.b, kind: x.kind });
+    return json({ steps: d.steps.map(pub), target: pub(d.target) });
+  }
+  if (path === '/api/engine/math/ladder/answer' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'math'), i = Number(b.i);
+    const L = set?.meta?.ladder;
+    if (!set || !L || !Number.isInteger(i) || i < 0 || i > L.steps.length) return json({ error: 'bad_request' }, 400);
+    const st = i === L.steps.length ? L.target : L.steps[i], ok = String(b.answer ?? '') === st.answer;
+    if (L.res[i] === undefined || L.res[i] === null) L.res[i] = ok ? 1 : 0;
+    const done = ok && i === L.steps.length;
+    if (done && !L.sent) {
+      L.sent = 1;
+      const p = engineJson(env, u.id, '/api/v1/diagnose/record', { profile_id: pid, expression: L.expr, target_correct: L.res[i] === 1,
+        steps: L.steps.map((x, k) => ({ part: x.part, prompt: x.prompt, correct_first: L.res[k] === 1 })) }, 8000).catch(() => {});
+      ctx?.waitUntil ? ctx.waitUntil(p) : null;
+    }
+    await env.DB.prepare('UPDATE engine_sets SET meta = ? WHERE id = ?').bind(JSON.stringify(set.meta), set.id).run();
+    return json({ is_correct: ok, done, ...(done ? { answer: st.answer } : {}) });
   }
   if (path === '/api/engine/math/answer' && m === 'POST') {
     const b = await body(req), set = await loadSet(env, u, b.set, 'math');
@@ -704,7 +754,10 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const d = res.d;
     set.results[it.qid] = d.is_correct ? 1 : 0;
     await saveResults(env, set).run();
+    // 원리를 모를 때 나오는 틀린 모양이면 바로 '한 걸음씩' (실수로 보이는 ±1·±10은 다시 고르기만)
+    const MISCON = new Set(['subtracted_smaller_from_larger_digit', 'operation_confusion']);
     return json({ is_correct: !!d.is_correct, first: true, hint_ko: d.hint_ko || null, strategy_hint: d.strategy_hint || null,
+      pattern: d.error_pattern || null, ladder_now: !d.is_correct && MISCON.has(d.error_pattern),
       level: d.level ? { decision: d.level.decision, before: lvIdx(it.topic, d.level.before), after: lvIdx(it.topic, d.level.after), label_ko: d.level.label_ko } : null });
   }
 

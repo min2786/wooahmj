@@ -15,11 +15,14 @@
 </main>
 <main class="sp" id="quiz" hidden>
 <div class="qtop"><button class="back" id="qBack">← 단원 목록</button><span class="title" id="qTitle"></span><div class="qprog"><span id="qCount"></span><div class="qdots" id="qDots"></div></div></div>
-<div class="quiz"><section class="qcard"><span class="qn" id="qNum"></span><h2 id="qPrompt"></h2><div class="qpic" id="qPic" role="button" tabindex="0" aria-label="문제 듣기"></div>
-<div class="choices" id="qChoices"></div><div class="feedback" id="qFeed" hidden><span id="qFeedText"></span><button id="qNext">다음 문제　›</button></div></section>
-<aside class="side"><section class="card helper"><img src="/img/boy.png" alt="도움말을 주는 인우" id="helperImg"><span class="avatar girl-avatar helperav" id="helperGirl" role="img" aria-label="도움말을 주는 아인이" hidden></span><div class="bubble"><b>💡 도움말</b><br><span id="qHelp">천천히 읽고 골라 보세요!</span></div></section>
-<section class="card"><div class="score2"><div><b class="ok" id="sOk">0</b><span>맞았어요</span></div><div><b class="re" id="sRe">0</b><span>다시 해요</span></div><div><b class="st" id="sSt">10</b><span>남은 문제</span></div></div></section>
-<div class="tools2"><button id="qSay">🔊 문제 듣기</button><button id="qHint">💡 힌트 보기</button></div></aside></div></main>
+<div class="quiz kid">
+<div class="qsay"><img src="/img/boy.png" alt="" id="helperImg" class="qface"><span class="avatar girl-avatar qface" id="helperGirl" role="img" aria-label="" hidden></span>
+ <div class="qbub"><span class="qn" id="qNum" hidden></span><h2 id="qPrompt"></h2><div id="qHelp"></div><div class="qbt"><button id="qSay" aria-label="문제 듣기">🔊</button><button id="qHint" aria-label="힌트">💡</button></div></div></div>
+<section class="qcard"><div class="qpic" id="qPic" role="button" tabindex="0" aria-label="문제 듣기"></div></section>
+<div class="choices" id="qChoices"></div>
+<div class="feedback" id="qFeed" hidden><span id="qFeedText"></span><button id="qNext">다음 문제　›</button></div>
+<div hidden><b id="sOk"></b><b id="sRe"></b><b id="sSt"></b></div>
+</div></main>
 <main class="sp" id="dict" hidden>
 <div class="qtop"><button class="back" id="dBack">← 공부하기</button><span class="title" id="dTop">받아쓰기</span></div>
 <section class="qcard dcard" id="dBox"></section></main>

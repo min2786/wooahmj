@@ -176,7 +176,8 @@
       if (e.target.closest('.csay')) { e.stopPropagation(); sigTap('replays'); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }
       answer(b);
     });
-    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.lang === 'en' ? '🔊를 눌러 영어를 들어 봐요!<br>보기 🔊로 하나씩 들어 볼 수도 있어요' : it.helpText ? esc(it.helpText) : '천천히 읽고 골라 보세요!';
+    $('qFeed').hidden = true; $('qHelp').innerHTML = it.open && it.tips?.length ? '이렇게 말해 봐요<br>' + it.tips.map(t => '· ' + esc(t)).join('<br>') : it.warm ? `<span class="warmtag">몸풀기</span> ${esc(it.why || '')}` : it.helpText ? esc(it.helpText) : '';
+    q.shownAt = performance.now();
     // 도움 단계: 먼저 알아보기 카드 (누르면 들려줌, 자동 재생 없음)
     if (it.teach) {
       $('qHelp').innerHTML = `<span class="teach"><b>먼저 알아봐요</b>${it.teach.show ? `<i class="tshow">${esc(it.teach.show)}</i>` : ''}${esc(it.teach.text_ko)}<button class="tsay" id="tSay">🔊 들어 보기</button></span>`;
@@ -230,11 +231,14 @@
   }
   async function answer(btn, val) {
     if (btn.disabled || q.results[q.idx] !== null || q.busy) return;
+    // 잘못 누름 막기: 문제가 뜨고 0.5초 안의 터치는 받지 않음 (앞 문제에서 두 번 누른 손가락)
+    if (val === undefined && performance.now() - (q.shownAt || 0) < 500) return;
     const it = q.qs[q.idx], pickv = val !== undefined ? val : it.open ? '' : it.choices[+btn.dataset.i];
-    let right;
+    let right, r = {};
     if (q.mode) {
       q.busy = true; btn.classList.add('wait');
-      const r = await Auth.call(`/api/engine/${q.mode}/answer`, { method: 'POST', body: q.mode === 'math' ? { set: q.set, id: it.id, answer: pickv, hint_used: !!q.hinted[q.idx] } : { set: q.set, idx: q.idx, answer: pickv } });
+      r = it.warm ? await Auth.call('/api/engine/math/warm', { method: 'POST', body: { set: q.set, i: it.warmI, answer: pickv } })
+        : await Auth.call(`/api/engine/${q.mode}/answer`, { method: 'POST', body: q.mode === 'math' ? { set: q.set, id: it.id, answer: pickv, hint_used: !!q.hinted[q.idx] } : { set: q.set, idx: q.idx, answer: pickv } });
       q.busy = false; btn.classList.remove('wait');
       if (r.status === 401) return Auth.expired();
       if (r.status === 503) { window.WooahEngineDown(); return; }
@@ -265,11 +269,17 @@
       const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback retry';
       $('qFeedText').textContent = '🤔 다시 한번 골라 볼까요?'; $('qNext').textContent = '힌트 보기';
       $('qHelp').innerText = it.hint; if (q.mode) q.hinted[q.idx] = true;
+      // 실수(±1·±10)로 보이면 다시 고르기만, 두 번 틀리거나 원리를 모를 때 나오는 답이면 '같이 해 볼래요'
+      if (q.mode === 'math' && !it.warm && it.format === 'equation' && !q.ladUsed) {
+        it.wrongs = (it.wrongs || 0) + 1;
+        if (it.wrongs >= 2 || r.ladder_now) offerLadder(it);
+      }
       if (it.type === 'order') { $('qFeedText').textContent = '🤔 순서를 다시 맞춰 볼까요?'; setTimeout(() => { if (q && q.qs[q.idx] === it && q.results[q.idx] === null) renderOrder(it); }, 900); }
       saveSession(); score();
     }
   }
   $('qNext').onclick = () => {
+    if (q.ladOffer) return startLadder();
     if (q.results[q.idx] === null) { $('qHelp').innerText = q.qs[q.idx].hint; return; }
     if (q.idx === q.qs.length - 1) return q.mode ? engineFinish() : finish();
     q.idx++; saveSession(); show();
@@ -580,7 +590,7 @@
   }
   const mathItem = x => x.format === 'word_problem'
     ? { id: x.id, prompt: '문제를 읽고 답을 골라요', pic: x.prompt, picKind: 'story', choices: x.choices, say: x.prompt, hint: '문제에서 수를 찾아 식으로 써 볼까요?' }
-    : { id: x.id, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 다시 세어 볼까요?' };
+    : { id: x.id, format: x.format, expr: x.prompt, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 다시 세어 볼까요?' };
   // ── 문제마다 고민 기록 (엔진·보호자만 봄 · 아이 화면에는 시간을 보여 주지 않음) ──
   const sigNow = () => (q?.mode && q.sig ? q.sig[q.idx] : null);
   const sigMs = x => Math.max(0, Math.round(performance.now() - x.t0 - x.away - (x.hid ? performance.now() - x.hid : 0)));
@@ -594,7 +604,91 @@
     if (document.visibilityState === 'hidden') x.hid = performance.now();
     else if (x.hid) { x.away += performance.now() - x.hid; x.hid = 0; }
   });
-  const sigList = () => (q.sig || []).map(x => x ? { ms_first: x.first, ms_total: x.total, tries: x.tries, replays: x.replays, teach: !!x.teach, hint: !!x.hint, away_ms: Math.round(x.away) } : null);
+  const sigList = () => (q.sig || []).map((x, i) => q.qs[i]?.warm ? undefined : x).filter((x, i) => !q.qs[i]?.warm).map(x => x ? { ms_first: x.first, ms_total: x.total, tries: x.tries, replays: x.replays, teach: !!x.teach, hint: !!x.hint, away_ms: Math.round(x.away) } : null);
+  // ── 한 걸음씩 (계산 계단): 같은 숫자로 쪼갠 쉬운 문제 → 원래 문제로 돌아와 끝 ──
+  function offerLadder(it) {
+    q.ladOffer = true;
+    const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback ladder';
+    $('qFeedText').textContent = '앗, 어려웠지? 같이 한 칸씩 해 보자!'; $('qNext').textContent = '같이 해 볼래요 ›';
+    $('qHelp').innerHTML = '';
+  }
+  async function startLadder() {
+    const it = q.qs[q.idx]; q.ladOffer = false; q.ladUsed = true;
+    $('qNext').disabled = true;
+    const r = await Auth.call('/api/engine/math/ladder', { method: 'POST', body: { set: q.set, id: it.id } });
+    $('qNext').disabled = false;
+    if (r.status === 401) return Auth.expired();
+    if (r.error || !r.steps?.length) { $('qFeedText').textContent = '🤔 다시 한번 골라 볼까요?'; $('qNext').textContent = '힌트 보기'; $('qHelp').innerText = it.hint; return; }
+    q.lad = { it, steps: [...r.steps, { ...r.target, target: true }], i: 0, phase: 0, res: [] };
+    showLad();
+  }
+  const LAD_SAY = {
+    fact: () => '먼저 쉬운 것부터 해 보자!', bridge: s => s.kind === 'sub' ? `${s.a % 10}개에서 ${s.b}개는 못 빼! 막대를 눌러 봐` : `${s.a}에 ${s.b}를 더하면 10을 넘어! 10을 먼저 만들어 봐`,
+    tens: s => s.kind === 'sub' ? '십 막대끼리 빼 보자' : '십 막대끼리 더해 보자', two_one: () => '이제 두 자리 수로 해 볼까?',
+    down10: s => `${s.a}에서 ${s.b}를 빼면 10이 돼`, from10: () => '10에서 빼면 쉬워!', make10: () => '10을 먼저 만들어 볼까?', ten_plus: () => '10에 더하기는 쉬워!',
+    half: s => `${s.a * 2}단이 어려우면 ${s.a}단부터!`, double: () => '두 번 더하면 돼', ten: () => '10단은 쉽지?', back: () => '10단에서 한 묶음을 빼 봐',
+    prev: () => '하나 작은 곱부터!', add_one: () => '한 묶음을 더하면 돼', combine: () => '이제 아까 그 문제! 혼자 풀 수 있어',
+  };
+  function ladStones() {
+    const L = q.lad, n = L.steps.length;
+    return '<div class="stones">' + L.steps.map((s, k) => `${k ? `<i class="ln${k <= L.i ? ' ok' : ''}"></i>` : ''}<span class="st${k < L.i ? ' ok' : k === L.i ? ' now' : s.target ? ' flag' : ''}">${k < L.i ? '✓' : s.target ? '🚩' : k + 1}</span>`).join('') + '</div>';
+  }
+  function showLad() {
+    const L = q.lad, s = L.steps[L.i], borrow = s.target && s.kind === 'sub' && s.a >= 10 && s.b >= 10 && s.a % 10 < s.b % 10;
+    $('qCount').textContent = '한 걸음씩'; $('qDots').innerHTML = ladStones();
+    $('qPrompt').textContent = borrow && L.phase === 0 ? `십을 하나 빌려줬어. ${Math.floor(s.a / 10)}는 몇이 될까?` : (LAD_SAY[s.part] || (() => '한 칸 더!'))(s);
+    $('qHelp').innerHTML = ''; $('qFeed').hidden = true;
+    const pic = $('qPic'); pic.hidden = false; pic.className = 'qpic lad'; pic.style.fontSize = '';
+    const eq = `<div class="eq">${esc(s.prompt.replace(/\s*=\s*\?$/, ''))} = <i>?</i></div>`;
+    let body = eq, choices = s.choices;
+    if (borrow) {
+      const t = Math.floor(s.a / 10), o = s.a % 10, bt = Math.floor(s.b / 10), bo = s.b % 10;
+      body = `<div class="vsub"><span></span><span class="bx${L.phase ? ' ok' : ''}">${L.phase ? t - 1 : '?'}</span><span class="ten">10</span>
+        <span></span><span class="d"><s>${t}</s></span><span class="d">${o}</span><span class="d op">−</span><span class="d">${bt}</span><span class="d">${bo}</span>
+        <span class="rule"></span><span></span><span class="d r" style="grid-column:2/4;color:#ff7657">${L.phase ? '?' : ''}</span></div>`;
+      if (L.phase === 0) choices = [t - 2, t - 1, t].filter(x => x >= 0).map(String);
+    } else if (s.part === 'bridge' && s.kind === 'sub' && s.a < 20) {
+      L.broke = L.broke || false; L.x = L.x || [];
+      const ones = s.a % 10;
+      body = eq + `<div class="blks"><button class="rodb${L.broke ? ' still' : ''}" id="lRod" aria-label="십 막대"${L.broke ? ' hidden' : ''}></button>
+        <div class="cubesb">${Array.from({ length: ones + (L.broke ? 10 : 0) }, (_, k) => `<button data-k="${k}" class="${k >= ones ? 'new' : ''}${L.x.includes(k) ? ' x' : ''}"></button>`).join('')}</div></div>`;
+    }
+    pic.innerHTML = `<div class="ladpic">${body}</div>`;
+    const rod = $('lRod'); if (rod) rod.onclick = e => { e.stopPropagation(); L.broke = true; showLad(); say('십 막대 하나는 낱개 열 개예요'); };
+    pic.querySelectorAll('.cubesb button').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.dataset.k; L.x = L.x.includes(k) ? L.x.filter(v => v !== k) : [...L.x, k]; showLad(); });
+    const box = $('qChoices'); box.className = 'choices' + (choices.length === 3 ? ' three' : '');
+    box.innerHTML = choices.map(c => `<button class="choice"><span class="ctx">${esc(String(c))}</span></button>`).join('');
+    box.querySelectorAll('.choice').forEach((b, k) => b.onclick = () => ladAnswer(b, String(choices[k])));
+    q.shownAt = performance.now();
+    pic.onclick = () => say(s.prompt);
+  }
+  async function ladAnswer(btn, v) {
+    const L = q.lad, s = L.steps[L.i];
+    if (btn.disabled || q.busy || performance.now() - q.shownAt < 500) return;
+    let ok, done = false, ans;
+    if (s.target && L.phase === 0 && s.kind === 'sub' && s.a >= 10 && s.b >= 10 && s.a % 10 < s.b % 10) ok = v === String(Math.floor(s.a / 10) - 1);
+    else {
+      q.busy = true; btn.classList.add('wait');
+      const r = await Auth.call('/api/engine/math/ladder/answer', { method: 'POST', body: { set: q.set, i: L.i, answer: v } });
+      q.busy = false; btn.classList.remove('wait');
+      if (r.status === 401) return Auth.expired();
+      if (r.error) { $('qHelp').textContent = '잠깐 문제가 생겼어요. 다시 눌러 주세요'; return; }
+      ok = r.is_correct; done = r.done; ans = r.answer;
+    }
+    if (!ok) { btn.classList.add('nope'); btn.disabled = true; $('qHelp').textContent = s.part === 'bridge' ? '막대를 쪼개서 지워 보고 남은 걸 세어 봐요' : '천천히 다시 세어 볼까요?'; return; }
+    btn.classList.add('right'); $('qChoices').querySelectorAll('.choice').forEach(b => b.disabled = true); say('좋아요!');
+    setTimeout(() => {
+      if (done) return endLadder(ans);
+      if (s.target && L.phase === 0) { L.phase = 1; return showLad(); }
+      L.i++; L.phase = 0; L.broke = false; L.x = []; showLad();
+    }, 650);
+  }
+  function endLadder(ans) {
+    const it = q.lad.it; q.lad = null;
+    show();   // 원래 문제로 돌아와서
+    const b = [...$('qChoices').querySelectorAll('.choice')].find(x => x.querySelector('.ctx')?.textContent === String(ans));
+    if (b) { q.shownAt = 0; answer(b).then(() => { $('qFeedText').textContent = '🎉 아까 그 문제, 혼자 풀었어요!'; }); }
+  }
   function engQuiz(mode, set, title, items, extra = {}) {
     stopVoice();
     q = { mode, set, title, qs: items, idx: 0, results: Array(items.length).fill(null), missed: Array(items.length).fill(false), hinted: [], tried: [], elapsed: 0, t0: Date.now(), ...extra };
@@ -602,10 +696,10 @@
   }
   async function startMath(topic, btn) {
     const r = await engStart('/api/engine/math/start', { topic }, btn); if (!r) return;
-    const go = () => engQuiz('math', r.set, `맞춤 수학 · ${r.topic_ko}`, r.questions.map(mathItem), { topic, level: r.level });
-    if (r.worked_examples?.length && r.level?.index !== (em.levels?.[topic]?.seen ?? -9)) {
-      showExample(r, () => { if (em.levels?.[topic]) em.levels[topic].seen = r.level.index; go(); });
-    } else go();
+    // 풀이 예시 팝업은 미리 띄우지 않음 (아이들이 읽지 않고 넘김) → 막혔을 때 '한 걸음씩'으로
+    const warm = (r.warmups || []).map((w, i) => ({ warm: true, warmI: i, why: w.why, prompt: '몸풀기! 계산해 보세요', pic: w.prompt.replace(/\s*=\s*\?$/, ' = ?'),
+      picKind: 'big', choices: w.choices, say: w.prompt, hint: '천천히 다시 세어 볼까요?' }));
+    engQuiz('math', r.set, `맞춤 수학 · ${r.topic_ko}`, [...warm, ...r.questions.map(mathItem)], { topic, level: r.level });
   }
   async function startKor(key, btn) {
     const r = await engStart('/api/engine/kor/start', { key }, btn); if (!r) return;

@@ -322,3 +322,55 @@
 .ob2{font:19px 'Gowun Dodum';font-weight:bold;color:#8a5a3d;background:#fff;border:2px solid #ead6c8;border-radius:16px;padding:12px 16px;cursor:pointer}
 .choice.ook{min-height:64px;font-size:26px;padding:6px 26px;flex:1;max-width:320px}
 @media(max-width:760px){.ow{font-size:23px;padding:8px 13px;min-height:50px}.obuild{min-height:66px;gap:9px}.choice.ook{font-size:22px;min-height:58px}}
+
+/* ── 문제 화면 (2026-12 개편): 한 화면에 할 일 하나 · 위에서 아래로 · 태블릿 먼저 ── */
+.quiz.kid{display:flex;flex-direction:column;align-items:center;gap:16px;max-width:900px;margin:0 auto;padding-bottom:28px}
+.quiz.kid .qsay{display:flex;align-items:center;gap:14px;width:100%;max-width:820px}
+.quiz.kid .qface{width:72px;height:72px;flex:0 0 72px;border-radius:50%;object-fit:cover;background:#ffd9c7;border:3px solid #fff;box-shadow:0 2px 6px #6448331f}
+.quiz.kid .qface.avatar{background-size:188px 129px;background-position:-87px -28px}
+.quiz.kid .qbub{position:relative;flex:1;background:#fff;border:3px solid #ffd2bd;border-radius:26px;padding:14px 112px 14px 22px;min-height:72px;display:flex;flex-direction:column;justify-content:center}
+.quiz.kid .qbub:before{content:'';position:absolute;left:-15px;top:24px;border:11px solid transparent;border-right-color:#ffd2bd}
+.quiz.kid .qbub h2{font:30px Jua;color:#47291d;margin:0;line-height:1.3;word-break:keep-all}
+.quiz.kid #qHelp{font:19px 'Gowun Dodum';color:#8a4b33;line-height:1.5;margin-top:4px}.quiz.kid #qHelp:empty{display:none}
+.quiz.kid #qHelp b{font-family:Jua;font-weight:normal;color:#c2401f}
+.quiz.kid .qbt{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;gap:8px}
+.quiz.kid .qbt button{width:44px;height:44px;border-radius:50%;border:0;background:#fff1e7;font-size:21px;cursor:pointer}
+.quiz.kid .qcard{width:100%;max-width:820px;background:transparent;border:0;box-shadow:none;padding:0}
+.quiz.kid .qpic{display:grid;width:100%;max-width:820px;min-height:190px;margin:0;border-radius:30px;background:#eaf3ff;border:4px solid #9cc4f2;color:#2b5d9a}
+.quiz.kid .qpic.big{font-size:84px}.quiz.kid .qpic.story{background:#fffaf3;border-color:#f3dcc9;color:#47291d}
+.quiz.kid .choices{width:100%;max-width:820px;gap:18px}
+.quiz.kid .choice{min-height:104px;border-width:3px;border-radius:28px;font-size:44px;box-shadow:0 5px 0 #f0cdbb}
+.quiz.kid .choices.long .choice{min-height:78px;font-size:28px}
+.quiz.kid .choice.right{box-shadow:0 5px 0 #b9dc8a}.quiz.kid .choice.nope{box-shadow:none}
+.quiz.kid .feedback{width:100%;max-width:820px;margin:0;border-radius:24px;padding:14px 18px;font-size:23px}
+.quiz.kid .feedback button{font:24px Jua;min-height:64px;padding:0 26px;border-radius:20px}
+.quiz.kid .feedback.ladder{background:#fff3e8;border-color:#ffc9b2;color:#c2401f}.quiz.kid .feedback.ladder button{background:#ff7657;color:#fff}
+.quiz.kid .teach{font-size:18px}
+@media(max-width:760px){.quiz.kid .qface{width:54px;height:54px;flex-basis:54px}.quiz.kid .qbub{padding:10px 98px 10px 16px}.quiz.kid .qbub h2{font-size:22px}
+ .quiz.kid #qHelp{font-size:16px}.quiz.kid .qbt button{width:38px;height:38px;font-size:18px}.quiz.kid .qpic.big{font-size:58px}.quiz.kid .choice{min-height:80px;font-size:32px}}
+
+/* 한 걸음씩 (계산 계단) */
+.stones{display:flex;align-items:center}.stones .st{width:30px;height:30px;border-radius:50%;background:#f1e5dc;display:grid;place-items:center;font:14px Jua;color:#fff}
+.stones .st.ok{background:#8cc63f}.stones .st.now{width:40px;height:40px;background:#ff7657;box-shadow:0 0 0 5px #ff765733;font-size:17px}.stones .st.flag{background:#fff;border:3px dashed #e3c8b6;color:#c9a993}
+.stones .ln{width:30px;height:5px;background:#f1e5dc;border-radius:3px}.stones .ln.ok{background:#8cc63f}
+.ladpic{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0;width:100%}
+.ladpic .eq{font:76px Jua;color:#2b5d9a;line-height:1.1}.ladpic .eq i{font-style:normal;color:#ff7657}
+.blks{display:flex;gap:26px;align-items:flex-end;justify-content:center;min-height:120px}
+.rodb{width:28px;height:180px;border:0;padding:0;border-radius:5px;background:repeating-linear-gradient(#5aa3e6 0 16px,#3e8ed0 16px 18px);cursor:pointer;position:relative;box-shadow:0 0 0 5px #ff7657aa;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 9px #ff765744}}
+.rodb.still{box-shadow:none;animation:none;cursor:default}
+.cubesb{display:grid;grid-template-columns:repeat(5,34px);gap:6px}.cubesb button{width:34px;height:34px;border-radius:6px;border:0;background:#ffb45e;cursor:pointer;padding:0;font:20px Jua;color:#d9573a}
+.cubesb button.new{background:#ffd9a8;outline:2px solid #ff9b2e}.cubesb button.x{opacity:.45}.cubesb button.x:after{content:'✕'}
+.vsub{display:grid;grid-template-columns:60px 86px 86px;justify-items:center;align-items:center;row-gap:2px}
+.vsub .d{font:76px Jua;color:#2b5d9a;line-height:1}.vsub .op{color:#8fb5df}.vsub .d s{color:#b9cde3;text-decoration:none;position:relative}
+.vsub .d s:after{content:'';position:absolute;left:-6px;right:-6px;top:50%;height:7px;background:#ff7657;transform:rotate(-20deg);border-radius:4px}
+.vsub .bx{width:62px;height:62px;border-radius:15px;border:5px dashed #ff7657;background:#fff;display:grid;place-items:center;font:42px Jua;color:#ff7657}
+.vsub .bx.ok{border-style:solid;border-color:#8cc63f;color:#3f7d17}.vsub .ten{font:32px Jua;color:#ff7657}.vsub .rule{grid-column:1/-1;width:230px;height:6px;border-radius:3px;background:#2b5d9a;margin:6px 0}
+.vsub .r{min-height:76px}
+.warmtag{display:inline-block;font:15px Jua;color:#fff;background:#f2a93b;border-radius:12px;padding:3px 10px;margin-bottom:4px}
+.quiz.kid .feedback>span,.quiz.kid .feedback.retry>span{font:23px Jua;color:inherit;background:none;padding:0;border:0;flex:1;text-align:left}
+.quiz.kid .feedback.retry{background:#fff7ef;border-color:#ffd8c2;color:#b5532f}
+.quiz.kid .choices.order{width:100%;max-width:820px}
+.quiz.kid .ow{font-size:36px;padding:12px 22px;min-height:72px;border-radius:20px;border-width:3px}
+.quiz.kid .obuild{min-height:92px;border-width:3px}.quiz.kid .choice.ook{min-height:80px;font-size:30px}
+@media(max-width:760px){.quiz.kid .ow{font-size:26px;padding:8px 14px;min-height:56px}}

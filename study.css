@@ -208,6 +208,7 @@
 .kt .e{font-style:normal;font-size:22px;width:28px;text-align:center;flex:0 0 28px}.kt .kn{flex:1;word-break:keep-all}
 .kt .d{font:14px Jua;color:#5b9e2c;background:#eef7e4;border-radius:10px;padding:2px 8px;white-space:nowrap}
 .kt.rec{border-color:#ff9b80;background:#fff4ef}.kt .r{font:13px Jua;color:#fff;background:#ff7657;border-radius:10px;padding:3px 9px;white-space:nowrap}
+.kt .r2{font:13px Jua;color:#b4552f;background:#ffe9dc;border:1px solid #ffc4a8;border-radius:10px;padding:2px 8px;white-space:nowrap}
 .speak{font:13px Jua;color:#6a4fa0;background:#efe6fa;border-radius:8px;padding:2px 7px;white-space:nowrap}
 @media(min-width:761px) and (max-width:1200px){.kcols{grid-template-columns:repeat(2,1fr)}.mtiles{grid-template-columns:1fr}}
 @media(max-width:760px){.subjc{padding:16px 14px}.shead h4{font-size:25px}.shead img{width:60px;height:52px}.mtiles,.kcols{grid-template-columns:1fr}

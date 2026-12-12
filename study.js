@@ -335,8 +335,10 @@
       return `<button class="mtile ${cls}" data-t="${t}"><span class="top"><span class="sym">${sym}</span><b>${name}</b></span><span class="mid">${info}</span><span class="go2">풀기 ›</span></button>`;
     };
     const GROUPS = [['듣기·말하기', '#ff8266', /^\[2국01/], ['읽기', '#5aa9e6', /^\[2국02/], ['쓰기·한글', '#7ab52b', /^\[2국0[34]/], ['이야기·표현', '#a975d4', /^\[2국0[56]/]];
-    const rec = (em.kor.find(k => !k.done && !k.open) || em.kor.reduce((a, k) => k.done < a.done ? k : a, em.kor[0])).key;
-    const kt = k => `<button class="kt${k.key === rec ? ' rec' : ''}" data-k="${esc(k.key)}"><i class="e">${esc(k.icon)}</i><span class="kn">${esc(k.title)}</span>${k.key === rec ? '<span class="r">오늘 추천</span>' : k.done ? `<span class="d">✓ ${k.done}번</span>` : k.open ? '<span class="speak">말해 보기</span>' : ''}</button>`;
+    // 오늘 추천: 엔진이 본 '다시 해 볼 것'(약점) → '복습할 때' → 아직 안 한 주제 순
+    const rec = (em.kor.find(k => k.rec === 'weak') || em.kor.find(k => k.rec === 'due') || em.kor.find(k => !k.done && !k.open)
+      || em.kor.reduce((a, k) => k.done < a.done ? k : a, em.kor[0])).key;
+    const kt = k => `<button class="kt${k.key === rec ? ' rec' : ''}" data-k="${esc(k.key)}"><i class="e">${esc(k.icon)}</i><span class="kn">${esc(k.title)}</span>${k.key === rec ? '<span class="r">오늘 추천</span>' : k.rec ? `<span class="r2">${k.rec === 'weak' ? '다시 해 봐요' : '복습할 때'}</span>` : k.done ? `<span class="d">✓ ${k.done}번</span>` : k.open ? '<span class="speak">말해 보기</span>' : ''}</button>`;
     b.innerHTML = `<p class="enginfo on">🖥️ 집 컴퓨터 켜짐 · 나에게 맞는 문제가 나와요</p>
       <section class="subjc"><div class="shead"><img src="/img/math.png" alt=""><div><h4><em class="m">수학</em> 계산 연습</h4><p>10문제씩 · 잘하면 다음 단계로 올라가요</p></div></div>
       <div class="mtiles">${Object.keys(TILE).map(tile).join('')}</div></section>
@@ -351,7 +353,7 @@
   function engSection(small) {
     if (!em.eng) return '';
     return `<section class="subjc engsec${small ? ' insmall' : ''}"><div class="shead"><span class="engic">🔤</span><div><h4><em class="e">영어</em> 놀이</h4><p>듣고 그림·글자를 골라요 · 8문제 · 맞히면 뜻도 알려 줘요</p></div></div>
-      <div class="engunits">${em.eng.map(x => `<button class="kt eu" data-eu="${esc(x.unit)}"><i class="e">${esc(x.icon)}</i><span class="kn">${esc(x.title)}</span>${x.done ? `<span class="d">✓ ${x.done}번</span>` : ''}</button>`).join('')}</div></section>`;
+      <div class="engunits">${em.eng.map(x => `<button class="kt eu" data-eu="${esc(x.unit)}"><i class="e">${esc(x.icon)}</i><span class="kn">${esc(x.title)}</span>${x.rec ? `<span class="r2">${x.rec === 'weak' ? '다시 해 봐요' : '복습할 때'}</span>` : x.done ? `<span class="d">✓ ${x.done}번</span>` : ''}</button>`).join('')}</div></section>`;
   }
   function bindEng(b) { b.querySelectorAll('[data-eu]').forEach(x => x.onclick = () => startEng(x.dataset.eu, x)); }
   const EMOJI_ONLY = s => !/[A-Za-z0-9가-힣]/.test(s);

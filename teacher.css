@@ -60,3 +60,9 @@
 .sheetm .enbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sheetm .enbtns>*{border-radius:20px;padding:12px;font:16px Jua;cursor:pointer;text-align:center}
 .sheetm .b1{border:1px solid #f0cdbb;background:#fffdf8;color:#56280f}.sheetm .b2{border:0;background:linear-gradient(90deg,#ff8a6b,#e85e3f);color:#fff}
 @media(max-width:760px){.req{grid-template-columns:24px 1fr}.req .bt{grid-column:1/-1;justify-content:stretch}.req .bt>*{flex:1;text-align:center}}
+
+.skcard{margin-bottom:14px}.sksub{border-top:1px dashed #f0cdbb;padding:10px 0}.sksub h5{font:17px Jua;color:#56280f;margin:0 0 6px}.sksub h5 small{font:13px 'Gowun Dodum',sans-serif;color:#9a7a66;margin-left:6px}
+.skcs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.skc{font-size:13px;border-radius:10px;padding:3px 9px;background:#f3ece4;color:#6b4b36}.skc b{font-family:Jua}
+.skc.g{background:#e6f4d6;color:#3f6d12}.skc.y{background:#fff3cf;color:#7a5a00}.skc.r{background:#ffe1d8;color:#a33a1c}.skc.b{background:#dcecfb;color:#1f5f99}
+.skl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.skl em{font:13px Jua;font-style:normal;width:62px}.skl em.r{color:#c0441f}.skl em.g{color:#4f8a17}.skl em.o{color:#b46a00}
+.skt{font-size:14px;background:#fff;border:1px solid #ecd9c9;border-radius:9px;padding:2px 8px}.skt small{color:#a08470;margin-left:5px}

@@ -132,7 +132,21 @@
     }
     const eng = `<section class="card" style="margin-top:14px"><h3>🔤 영어 놀이 <small class="logsub">정식 교과(3학년) 전 듣기·그림 놀이</small></h3>${(R.eng || []).length ? R.eng.sort((a, b) => b.sets - a.sets).map(k => { const p = k.total ? Math.round(k.correct / k.total * 100) : 0;
       return `<div class="korrow"><b>${esc(k.title)}</b><span>${k.sets}번</span><div class="bar" title="처음에 맞힌 비율 ${p}%"><i style="width:${p}%"></i></div></div>`; }).join('') : '<p class="tnone">아직 영어 놀이 기록이 없어요</p>'}</section>`;
-    $('report').innerHTML = stats + `<div class="g2">${left}${right}</div>${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    const SK = R.skills, order = ['en', 'ko', 'book', 'nuri'];
+    const chip = (t, n, c) => `<span class="skc ${c}">${t} <b>${n}</b></span>`;
+    const pick = l => l.slice(0, 6).map(x => `<span class="skt">${esc(x.label)}<small>${x.recent_correct}/${x.recent_total}</small></span>`).join('');
+    const subj = s => s.subject === 'nuri'
+      ? `<div class="sksub"><h5>${esc(s.label)} <small>점수 없이 해 본 영역만 세요 · 덜 한 영역을 먼저 골라 줘요</small></h5><div class="skl">${(s.domains || []).map(d => `<span class="skt">${esc(d.label)}<small>${d.count}번</small></span>`).join('')}</div></div>`
+      : `<div class="sksub"><h5>${esc(s.label)} <small>처음 답 ${s.answers}번 · ${s.accuracy == null ? '-' : Math.round(s.accuracy * 100) + '%'}</small></h5>
+        <div class="skcs">${chip('잘함', s.counts.strong, 'g')}${chip('연습 중', s.counts.practicing, 'y')}${chip('도움 필요', s.counts.needs_support, 'r')}${chip('아직 적음', s.counts.new, 'n')}${s.due ? chip('오늘 복습', s.due, 'b') : ''}</div>
+        ${s.weak.length ? `<div class="skl"><em class="r">도움 필요</em>${pick(s.weak)}</div>` : ''}
+        ${s.confusions.length ? `<div class="skl"><em class="o">헷갈림</em>${s.confusions.slice(0, 4).map(c => `<span class="skt">${esc(c.answer)} 대신 ${esc(c.chosen)}<small>${c.count}번</small></span>`).join('')}</div>` : ''}
+        ${s.strong.length ? `<div class="skl"><em class="g">잘함</em>${pick(s.strong)}</div>` : ''}</div>`;
+    const skills = `<section class="card skcard"><h3>🧭 잘하는 것 · 도움이 필요한 것 <small class="logsub">처음 답만 세요 · 약한 것은 엔진이 조금씩(한 번에 35%까지) 다시 내요</small></h3>${
+      SK == null ? '<p class="tnone">🖥️ 집 컴퓨터가 꺼져 있어서 불러오지 못했어요</p>'
+      : !Object.keys(SK).length ? '<p class="tnone">아직 기록이 쌓이는 중이에요. 영어·국어·교재 문제를 풀면 여기에 나타나요.</p>'
+      : order.filter(k => SK[k]).map(k => subj(SK[k])).join('')}</section>`;
+    $('report').innerHTML = stats + skills + `<div class="g2">${left}${right}</div>${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
     $('report').querySelectorAll('.nrow').forEach(row => {
       const btn = row.querySelector('button'), ta = row.querySelector('textarea');
       btn.onclick = async () => {

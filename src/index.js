@@ -57,7 +57,7 @@ const BOOK_NAMES = { kor: '국어', math: '수학', hangul: '한글', creative: 
 const kstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
 const starsFor = (c, t) => { const r = c / t; return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0; };
 
-async function studyApi(req, env, path, u) {
+async function studyApi(req, env, path, u, ctx) {
   if (path === '/api/study/state' && req.method === 'GET') {
     const since = kstDay(Date.now() - 13 * 86400e3);
     const [p, d] = await env.DB.batch([
@@ -100,6 +100,9 @@ async function studyApi(req, env, path, u) {
       env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?)
         ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds),
     ]);
+    const sk = { skill_id: `book.${book}.${unit}`, label: `${BOOK_NAMES[book]} ${unit}단원` };
+    skillRecord(env, u.id, ctx, 'book', `${book}.${unit}`, [...Array(correct).fill(0).map(() => ({ ...sk, correct: true })),
+      ...Array(total - correct).fill(0).map(() => ({ ...sk, correct: false }))]);
     const row = await env.DB.prepare('SELECT stars FROM progress WHERE user_id = ? AND book = ? AND unit = ?').bind(u.id, book, unit).first();
     const g = stars >= 1 ? await grantStudy(env, u.id, book, unit, `${BOOK_NAMES[book]} ${unit}단원 완료`) : { gained_x2: 0, why: 'stars' };
     const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
@@ -341,7 +344,8 @@ async function pointsApi(req, env, path, u, ctx) {
         } else math = { off: true };
       } catch { math = { off: true }; }
     }
-    return json({ user: kid, today, monday, days: days.results, week: { ...att.results[0], points_x2: pts.results[0].x2 },
+    const skills = await skillSummary(env, uid, true);
+    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, week: { ...att.results[0], points_x2: pts.results[0].x2 },
       recent: recent.results, kor: Object.values(korMap), eng: Object.values(engMap), math, ladder: MATH_LADDER_KO,
       nuri: nuri.results.map(r => ({ ...r, indicators: JSON.parse(r.indicators || '[]') })), books: prog.results });
   }
@@ -399,10 +403,32 @@ async function loadSet(env, u, id, kind) {
 }
 const saveResults = (env, set) => env.DB.prepare('UPDATE engine_sets SET results = ? WHERE id = ?').bind(JSON.stringify(set.results), set.id);
 
-async function engUnits(env, uid) {
+// 기능별 기록: 처음 답만 엔진에 보냄 (실패해도 아이 화면은 그대로)
+function skillRecord(env, uid, ctx, subject, unit, results) {
+  const pid = ENGINE_PROFILE[uid];
+  if (!pid || !engineConfigured(env) || !results.length) return;
+  const p = engineJson(env, uid, '/api/v1/skills/record', { profile_id: pid, subject, unit, results: results.slice(0, 40) }, 8000).catch(() => {});
+  ctx?.waitUntil ? ctx.waitUntil(p) : null;
+}
+// 엔진이 본 약점·복습 추천 (꺼져 있으면 빈 값)
+async function skillSummary(env, uid, asParent = false) {
+  const pid = ENGINE_PROFILE[uid];
+  if (!pid || !engineConfigured(env)) return null;
+  try {
+    if (asParent) {
+      const r = await engineFetch(env, '/api/v1/skills/summary/' + pid, {}, { timeoutMs: 8000 });
+      return r.ok ? await r.json() : null;
+    }
+    const { ok, d } = await engineJson(env, uid, '/api/v1/skills/summary/' + pid, undefined, 6000);
+    return ok ? d : null;
+  } catch { return null; }
+}
+async function engUnits(env, uid, sum) {
   const done = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'eng' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 100").bind(uid).all()).results
     .map(r => JSON.parse(r.meta).unit);
-  return ENG_UNITS.map(([unit, title, icon]) => ({ unit, title, icon, done: done.filter(x => x === unit).length }));
+  const en = sum?.subjects?.en, recs = en?.recommended_units || [];
+  return ENG_UNITS.map(([unit, title, icon]) => ({ unit, title, icon, done: done.filter(x => x === unit).length,
+    rec: recs.includes(unit) ? ((en.units[unit]?.weak || 0) ? 'weak' : 'due') : null }));
 }
 async function engineStudyApi(req, env, path, u, ctx) {
   const m = req.method, pid = ENGINE_PROFILE[u.id];
@@ -414,7 +440,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
   if (path === '/api/engine/me' && m === 'GET') {
     if (u.id === 'ain') {
       const done = await env.DB.prepare('SELECT COUNT(*) AS n FROM nuri_log WHERE user_id = ? AND done_at >= ?').bind(u.id, KST_MIDNIGHT()).first();
-      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id) });
+      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id, await skillSummary(env, u.id)) });
     }
     let levels = {};
     try {
@@ -427,9 +453,11 @@ async function engineStudyApi(req, env, path, u, ctx) {
     } catch (e) { return engineErr(e); }
     const korDone = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'kor' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 60").bind(u.id).all()).results
       .map(r => JSON.parse(r.meta).standard_key);
+    const sum = await skillSummary(env, u.id), ko = sum?.subjects?.ko, korRec = ko?.recommended_units || [];
     return json({ kind: 'grade', ladder: MATH_LADDER_KO, levels, topics: MATH_TOPICS,
-      kor: KOR_TOPICS.map(([key, title, icon]) => ({ key, title, icon, open: KOR_OPEN.has(key), done: korDone.filter(k => k === key).length })),
-      eng: await engUnits(env, u.id) });
+      kor: KOR_TOPICS.map(([key, title, icon]) => ({ key, title, icon, open: KOR_OPEN.has(key), done: korDone.filter(k => k === key).length,
+        rec: korRec.includes(key) ? ((ko.units[key]?.weak || 0) ? 'weak' : 'due') : null })),
+      eng: await engUnits(env, u.id, sum) });
   }
 
   // ── 인우 수학 ──
@@ -499,7 +527,11 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const it = set.items[i];
     if (!it) return json({ error: 'bad_request' }, 400);
     const ok = it.open ? true : String(b.answer ?? '') === String(it.answer);   // 말해 보기 문항은 "말했어요"로 완료
-    if (set.results[i] === undefined) { set.results[i] = ok ? 1 : 0; await saveResults(env, set).run(); }
+    if (set.results[i] === undefined) {
+      set.results[i] = ok ? 1 : 0; await saveResults(env, set).run();
+      if (!it.open) skillRecord(env, u.id, ctx, 'ko', set.meta.standard_key, [{ skill_id: 'ko.' + set.meta.standard_key, label: set.meta.title, correct: ok,
+        chosen: String(b.answer ?? '').slice(0, 60), answer: String(it.answer ?? '').slice(0, 60) }]);
+    }
     return json({ is_correct: ok, first: set.results[i] !== undefined });
   }
 
@@ -541,9 +573,10 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const id = 'e_' + randomHex(10);
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'eng',
       JSON.stringify({ unit, title: res.d.title }),
-      JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, meaning: x.meaning_ko || null, after: x.after_speak || null })))).run();
+      JSON.stringify(items.map(x => ({ answer: x.answer, prompt: x.prompt_ko, meaning: x.meaning_ko || null, after: x.after_speak || null,
+        skill: x.skill_id || null, label: x.skill_label || null, unit: x.unit || unit })))).run();
     return json({ set: id, unit, title: res.d.title, icon: res.d.icon, stage: res.d.stage,
-      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang })) });
+      items: items.map(x => ({ type: x.type, prompt: x.prompt_ko, show: x.show, speak: x.speak, choices: x.choices, choice_lang: x.choice_lang, review: !!x.review })) });
   }
   if (path === '/api/engine/eng/answer' && m === 'POST') {
     const b = await body(req), set = await loadSet(env, u, b.set, 'eng'), i = Number(b.idx);
@@ -551,7 +584,11 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const it = set.items[i];
     if (!it) return json({ error: 'bad_request' }, 400);
     const ok = String(b.answer ?? '') === String(it.answer);
-    if (set.results[i] === undefined) { set.results[i] = ok ? 1 : 0; await saveResults(env, set).run(); }
+    if (set.results[i] === undefined) {
+      set.results[i] = ok ? 1 : 0; await saveResults(env, set).run();
+      if (it.skill) skillRecord(env, u.id, ctx, 'en', it.unit || set.meta.unit, [{ skill_id: it.skill, label: it.label, correct: ok,
+        chosen: String(b.answer ?? '').slice(0, 60), answer: String(it.answer).slice(0, 60) }]);
+    }
     return json({ is_correct: ok, ...(ok ? { meaning: it.meaning, after: it.after } : {}) });   // 뜻은 맞힌 뒤에만 (정답이 드러나지 않게)
   }
 
@@ -566,7 +603,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (!acts.length) return json({ error: 'empty' }, 422);
     const id = 'n_' + randomHex(10);
     await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'nuri', '{}',
-      JSON.stringify(acts.map(a => ({ title: a.title, domain_ko: a.domain_ko || null, indicators: a.observation_indicators || [] })))).run();
+      JSON.stringify(acts.map(a => ({ title: a.title, domain: a.domain || null, domain_ko: a.domain_ko || null, indicators: a.observation_indicators || [] })))).run();
     return json({ set: id, nuri_x2: NURI_X2, activities: acts.map(a => ({ title: a.title, domain_ko: a.domain_ko || '', materials: a.materials || [], steps: a.child_steps || a.steps })) });
   }
   if (path === '/api/engine/nuri/done' && m === 'POST') {
@@ -575,6 +612,7 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const a = set.items[i], seconds = Math.max(0, Math.min(3600, Math.round(Number(b.seconds) || 0)));
     const ins = await env.DB.prepare('INSERT OR IGNORE INTO nuri_log (user_id, set_id, idx, title, domain_ko, indicators) VALUES (?,?,?,?,?,?)')
       .bind(u.id, set.id, i, a.title, a.domain_ko, JSON.stringify(a.indicators)).run();
+    if (ins.meta.changes && a.domain) skillRecord(env, u.id, ctx, 'nuri', null, [{ skill_id: 'nuri.' + a.domain, label: a.domain_ko || a.domain, correct: true, answer: a.title.slice(0, 60) }]);
     if (ins.meta.changes) await env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds).run();
     const g = await grantPoints(env, u.id, `nuri:${u.id}:${set.id}:${i}`, `놀이 완료 · ${a.title}`, NURI_X2);
     const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
@@ -707,7 +745,7 @@ async function api(req, env, path, ctx) {
     const u = await sessionUser(req, env);
     if (!u) return json({ error: 'unauthorized' }, 401);
     if (u.role === 'parent') return json({ error: 'child_only' }, 403);
-    const r = await studyApi(req, env, path, u);
+    const r = await studyApi(req, env, path, u, ctx);
     if (r) return r;
   }
 

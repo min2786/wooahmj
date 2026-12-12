@@ -453,12 +453,10 @@ async function buildCourse(env, u, n) {
     const bookSlot = b => { const x = next(b) || 1 + (prog.filter(p => p.book === b).length % BOOKS[b]);
       return { kind: 'book', key: `${b}.${x}`, title: `${BOOK_NAMES[b]} · ${x}단원`, icon: BOOK_ICON[b], tag: 'nw', label: next(b) ? '이어서 하기' : '복습하기', sub: BOOK_UNIT_TITLE[b]?.[x - 1] || '10문제' }; };
     slots.push(bookSlot('hangul'));
+    // 영어는 매일 (약한 단원 → 복습할 때 → 좋아하는 단원), 이야기 듣기도 매일 (4칸)
     const ew = recOf(sum, 'en', 'weak'), ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), sw = recOf(sum, 'story', 'weak');
-    const storySlot = (tag, label) => ({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag, label, sub: '듣고 그림 고르기' });
-    // 영어와 이야기 듣기를 번갈아 (약한 쪽 먼저)
-    slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : sw ? storySlot('ch', '다시 해 봐요')
-      : (plays.play_story || 0) <= Object.values(plays.eng).reduce((a, b) => a + b, 0) ? storySlot('lk', '이야기 듣기') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '좋아하는 것'));
-    if (n >= 4) slots.push(bookSlot(['math', 'kor', 'creative'].sort((a, b) => prog.filter(p => p.book === a).length - prog.filter(p => p.book === b).length)[0]));
+    slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
+    slots.push({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag: sw ? 'ch' : 'lk', label: sw ? '다시 해 봐요' : '이야기 듣기', sub: '듣고 그림 고르기' });
   } else {
     // 0) 매일 받아쓰기 (5문장)
     slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: '매일 받아쓰기', sub: '듣고 공책에 써요' });
@@ -479,10 +477,10 @@ async function buildCourse(env, u, n) {
       if (d.topics?.multiplication?.current_level || d.topics?.multiplication?.next_start_level) topics = ['multiplication', ...topics]; } catch {}
     const topic = topics.sort((a, b) => (plays.math[a] || 0) - (plays.math[b] || 0))[0];
     slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: '새로 배우기', sub: '10문제' });
-    // 3) (4칸일 때) 좋아하는 것: 많이 한 과목 (도전과 다른 것)
-    const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), kf = most(plays.kor);
-    const fav = ch.kind !== 'eng' ? engSlot(ed || ef || 'colors', 'lk', ed ? '복습할 때가 됐어요' : '좋아하는 것') : korSlot(kf && kf !== ch.key ? kf : korChoice[0][0], 'lk', '좋아하는 것');
-    if (n >= 4) slots.push(fav);
+    // 3) 매일 영어 (도전 칸이 이미 영어면 다른 단원)
+    const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);
+    const eu = [ed, ef, 'colors', 'animals'].find(x => x && !(ch.kind === 'eng' && ch.key === x));
+    slots.push(engSlot(eu, 'lk', ed && eu === ed ? '복습할 때가 됐어요' : '매일 영어'));
   }
   return slots.filter(Boolean).slice(0, n).map(x => ({ ...x, done: false, stars: null }));
 }

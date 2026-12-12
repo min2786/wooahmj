@@ -488,7 +488,8 @@ async function buildCourse(env, u, n) {
   if (u.id === 'ain') {
     // 12/14부터 구몬 대신: 한글 읽기 · 수 놀이를 매일 (약한 것 → 복습할 때 → 덜 해 본 것), 영어 매일, 놀이·이야기 번갈아
     const ainSlot = (subj, tagNew) => { const w = recOf(sum, subj, 'weak'), d = recOf(sum, subj, 'due'), list = PLAY_SUBJ[subj][1];
-      const fresh = list.map(x => x[0]).sort((a, b) => (plays.play?.[`${subj}.${a}`] || 0) - (plays.play?.[`${subj}.${b}`] || 0))[0];
+      const pc = x => plays.play?.[`${subj}.${x}`] || 0;   // 교재 순서대로 한 단원을 3번쯤 하고 다음으로 (2주 기록 기준)
+      const fresh = list.map(x => x[0]).find(x => pc(x) < 3) || list.map(x => x[0]).sort((a, b) => pc(a) - pc(b))[0];
       const unit = w || d || fresh, t = list.find(x => x[0] === unit);
       return { kind: 'play', key: `${subj}.${unit}`, title: `${PLAY_SUBJ[subj][0]} · ${t[1]}`, icon: t[2], tag: w ? 'ch' : tagNew, label: w ? '다시 해 봐요' : d ? '복습할 때가 됐어요' : '매일 ' + PLAY_SUBJ[subj][0], sub: '6문제' }; };
     slots.push(ainSlot('read', 'nw'), ainSlot('num', 'nw'));
@@ -603,7 +604,9 @@ const LIFE_UNITS = [['clock_hour', '시계: 몇 시', '🕐'], ['clock_half', '�
   ['pattern_shape', '규칙 찾기: 무늬', '🔁'], ['pattern_num', '규칙 찾기: 수 배열', '🔢'], ['pattern_chart', '규칙 찾기: 수 배열표', '💯']];
 const WISE_UNITS = [['school', '학교', '🏫'], ['people', '사람들', '👨‍👩‍👧'], ['country', '우리나라', '🇰🇷'], ['explore', '탐험(계절·자연)', '🔍']];
 // 아인 (구몬 대신 12/14부터): 한글 읽기 · 수 놀이
-const READ_UNITS = [['r_vowel', '모음 글자: 아 야 어 여 …', '🔤'], ['r_syll_a', '글자 읽기: 가 갸 거 겨', '🅰️'], ['r_syll_o', '글자 읽기: 고 교 구 규 그 기', '🔠'], ['r_word', '낱말 읽기', '📖']];
+// 한글떼기 교재 순서: 모음 → 패밀리(가~기·나~니 …) → 낱말
+const READ_UNITS = [['r_vowel', '모음 글자: 아 야 어 여 …', '🔤'], ['f1', '가~기 · 나~니 패밀리', '🔠'], ['f2', '다~디 · 라~리 패밀리', '🔠'], ['f3', '마~미 · 바~비 패밀리', '🔠'],
+  ['f4', '사~시 · 아~이 패밀리', '🔠'], ['f5', '자~지 · 차~치 패밀리', '🔠'], ['f6', '카~키 · 타~티 패밀리', '🔠'], ['f7', '파~피 · 하~히 패밀리', '🔠'], ['r_word', '낱말 읽기', '📖']];
 const NUM_UNITS = [['n_count', '세어 보기 (10개씩 묶어)', '🔢'], ['n_order', '수의 순서 (1~100)', '➡️'], ['n_chart', '수 배열표', '💯'], ['n_compare', '더 큰 수', '⚖️'], ['n_split', '모으기·가르기', '🍡']];
 const PLAY_SUBJ = { life: ['생활 수학', LIFE_UNITS], wise: ['슬기로운 생활', WISE_UNITS], story: ['이야기 듣기', [['stories', '이야기 듣기', '📚']]],
   read: ['한글 읽기', READ_UNITS], num: ['수 놀이', NUM_UNITS] };

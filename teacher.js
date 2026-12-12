@@ -42,7 +42,8 @@
     const R = data.rules;
     $('rUnit').value = R.unit_x2 / 2; $('rCap').value = R.daily_cap_x2 / 2; $('rGame').value = R.game_x2 / 2; $('rFree').value = R.free_min ?? 10;
     $('cOn').checked = !!R.course_on; $('cSlots').value = R.course_slots; $('cBonus').value = R.course_bonus_x2 / 2; $('cChal').value = R.challenge_x2 / 2;
-    $('cFree').value = R.free_cap_x2 / 2; $('cFast').checked = !!R.fast_block; syncChk();
+    $('cFree').value = R.free_cap_x2 / 2; $('cFast').checked = !!R.fast_block;
+    $('gLockI').checked = !!R.game_lock_inwoo; $('gLockA').checked = !!R.game_lock_ain; syncChk();
     $('logBody').innerHTML = data.log.map(l => {
       const src = l.kind === 'parent' ? 'parent' : l.source, label = l.kind === 'parent' ? '보호자' : SRC[l.source] || l.source;
       return `<tr><td>${when(l.created_at)}</td><td>${esc(l.name)}</td><td>${esc(l.reason || '')}</td><td><span class="src ${src}">${label}</span></td>
@@ -60,8 +61,8 @@
     load();
   }
 
-  function syncChk() { $('cOnTx').textContent = $('cOn').checked ? '켜짐' : '꺼짐'; $('cFastTx').textContent = $('cFast').checked ? '켜짐' : '꺼짐'; }
-  $('cOn').onchange = syncChk; $('cFast').onchange = syncChk;
+  function syncChk() { for (const k of ['cOn', 'cFast', 'gLockI', 'gLockA']) $(k + 'Tx').textContent = $(k).checked ? '켜짐' : '꺼짐'; }
+  $('cOn').onchange = $('cFast').onchange = $('gLockI').onchange = $('gLockA').onchange = syncChk;
   $('rSave').onclick = async () => {
     const half = v => Math.round(parseFloat(v) * 2), m = $('rMsg');
     const body = { unit_x2: half($('rUnit').value), daily_cap_x2: half($('rCap').value), game_x2: half($('rGame').value),
@@ -72,7 +73,8 @@
     body.free_min = fm;
     const cs = Number($('cSlots').value);
     if (!Number.isInteger(cs) || cs < 2 || cs > 4) { m.className = 'msg'; m.textContent = '코스 칸 수는 2~4칸으로 넣어 주세요'; return; }
-    Object.assign(body, { course_slots: cs, course_on: $('cOn').checked ? 1 : 0, fast_block: $('cFast').checked ? 1 : 0 });
+    Object.assign(body, { course_slots: cs, course_on: $('cOn').checked ? 1 : 0, fast_block: $('cFast').checked ? 1 : 0,
+      game_lock_inwoo: $('gLockI').checked ? 1 : 0, game_lock_ain: $('gLockA').checked ? 1 : 0 });
     const r = await Auth.call('/api/parent/rules', { method: 'PUT', body });
     if (r.status === 401) return Auth.expired();
     m.className = r.ok ? 'msg ok' : 'msg'; m.textContent = r.ok ? '규칙을 저장했어요. 게임장에도 바로 적용돼요' : '저장하지 못했어요 (범위를 확인해 주세요)';

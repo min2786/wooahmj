@@ -19,7 +19,9 @@
 <label class="rule"><small>완주 보너스 (코스를 다 마친 날 한 번)</small><div><input id="cBonus" type="number" min="0" max="20" step="0.5"><span>P</span></div></label>
 <label class="rule"><small>도전 보너스 (코스의 '도전' 칸을 마치면)</small><div><input id="cChal" type="number" min="0" max="10" step="0.5"><span>P</span></div></label>
 <label class="rule"><small>자유 공부 하루 상한 (코스 밖 공부로 받는 포인트)</small><div><input id="cFree" type="number" min="0" max="100" step="0.5"><span>P 까지</span></div></label>
-<label class="rule"><small>너무 빠른 풀이는 포인트 없음 (한 문제 평균 2초보다 빠르면)</small><div><input id="cFast" type="checkbox" class="rchk"><span id="cFastTx">켜짐</span></div></label></div>
+<label class="rule"><small>너무 빠른 풀이는 포인트 없음 (한 문제 평균 2초보다 빠르면)</small><div><input id="cFast" type="checkbox" class="rchk"><span id="cFastTx">켜짐</span></div></label>
+<label class="rule"><small>🎮 인우: 오늘의 코스를 다 마쳐야 게임장 이용</small><div><input id="gLockI" type="checkbox" class="rchk"><span id="gLockITx">켜짐</span></div></label>
+<label class="rule"><small>🎮 아인: 오늘의 코스를 다 마쳐야 게임장 이용</small><div><input id="gLockA" type="checkbox" class="rchk"><span id="gLockATx">꺼짐</span></div></label></div>
 <div class="rulebar"><p class="lockn">보호자가 직접 준 포인트는 하루 한도에 포함되지 않아요.</p><button class="savebtn rsave" id="rSave">규칙 저장</button></div><div class="msg" id="rMsg"></div></section>
 <section class="card"><h3>📒 포인트 기록 <small class="logsub">최근 80개</small></h3><div class="logwrap"><table class="log"><thead><tr><th>언제</th><th>누가</th><th>내용</th><th>어디서</th><th class="r">변동</th><th class="r">잔액</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
 </div>

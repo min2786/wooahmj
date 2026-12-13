@@ -105,7 +105,11 @@
     const nextLine = live.enabled ? `<div class="pwnext"><div><small>다음에 꺼짐</small><b>${pw.skip_tonight ? '오늘 밤은 안 꺼요' : hm(pw.next_off)}</b></div><div><small>다음에 켜짐</small><b>${hm(pw.next_on)}</b></div><div><small>지금</small><b>${pw.studying ? '📚 아이가 공부 중' : '조용해요'}</b></div></div>` : '<p class="tnone">자동으로 켜고 끄기가 꺼져 있어요. 아래에서 시간을 정하고 켜 주세요.</p>';
     const rows = S.days.map((d, i) => `<tr class="${i >= 5 ? 'we' : ''}"><th>${DK[i]}</th>
       <td><label class="pwchk"><input type="checkbox" data-d="${i}" data-k="use_on" ${d.use_on ? 'checked' : ''} aria-label="${DK[i]}요일 켜기"><i>켜기</i></label><input type="time" data-d="${i}" data-k="on" value="${d.on}" ${d.use_on ? '' : 'disabled'}></td>
-      <td><label class="pwchk"><input type="checkbox" data-d="${i}" data-k="use_off" ${d.use_off ? 'checked' : ''} aria-label="${DK[i]}요일 끄기"><i>끄기</i></label><input type="time" data-d="${i}" data-k="off" value="${d.off}" ${d.use_off ? '' : 'disabled'}></td></tr>`).join('');
+      <td><label class="pwchk"><input type="checkbox" data-d="${i}" data-k="use_off" ${d.use_off ? 'checked' : ''} aria-label="${DK[i]}요일 끄기"><i>끄기</i></label><input type="time" data-d="${i}" data-k="off" value="${d.off}" ${d.use_off ? '' : 'disabled'}></td></tr>`).join('')
+      + (S.vacation ? (v => `<tr class="vac ${S.use_vacation ? '' : 'off'}"><th>방학<br>공휴일</th>
+      <td><label class="pwchk"><input type="checkbox" data-d="v" data-k="use_on" ${v.use_on ? 'checked' : ''} ${S.use_vacation ? '' : 'disabled'} aria-label="방학·공휴일 켜기"><i>켜기</i></label><input type="time" data-d="v" data-k="on" value="${v.on}" ${v.use_on && S.use_vacation ? '' : 'disabled'}></td>
+      <td><label class="pwchk"><input type="checkbox" data-d="v" data-k="use_off" ${v.use_off ? 'checked' : ''} ${S.use_vacation ? '' : 'disabled'} aria-label="방학·공휴일 끄기"><i>끄기</i></label><input type="time" data-d="v" data-k="off" value="${v.off}" ${v.use_off && S.use_vacation ? '' : 'disabled'}></td></tr>`)(S.vacation) : '');
+    const homeDays = (pw.home_days || []).map(d => { const t = new Date(d + 'T00:00:00+09:00'); return `${t.getMonth() + 1}/${t.getDate()}`; });
     const LOGI = { on: '🟢', off: '⚫', warn: '⏰', wait: '📚', skip: '🌙', setup: '⚙️', test: '🧪' };
     $('pc').innerHTML = `<div class="pwgrid">
       <section class="card"><h3>🖥️ 집 컴퓨터 지금</h3>${nextLine}
@@ -117,6 +121,8 @@
         <label class="pwsw"><input type="checkbox" id="pcOn" ${S.enabled ? 'checked' : ''}><span>자동으로 켜고 끄기</span></label>
         <table class="pwtab"><thead><tr><th></th><th>켜는 시간</th><th>끄는 시간</th></tr></thead><tbody>${rows}</tbody></table>
         <div class="pwcopy"><button class="savebtn alt sm" data-copy="wd">월요일 시간을 평일에 모두</button><button class="savebtn alt sm" data-copy="we">토요일 시간을 일요일에도</button></div>
+        ${S.vacation ? `<label class="pwchk vacsw"><input type="checkbox" id="pcVac" ${S.use_vacation ? 'checked' : ''}>학사일정의 방학·공휴일인 평일은 '방학·공휴일' 시간으로</label>
+        <p class="pwhint">${pw.home_today ? '오늘은 방학·공휴일 시간이에요. ' : ''}${homeDays.length ? `앞으로 2주 중 방학·공휴일 평일: ${homeDays.join(', ')}` : '앞으로 2주 안에는 방학·공휴일 평일이 없어요.'}</p>` : ''}
         <h4 class="th4">세부 옵션</h4>
         <div class="pwopt"><span>끄는 방식</span><div class="vseg sm"><button data-mode="hibernate" aria-pressed="${S.mode === 'hibernate'}">최대 절전 (켜기 가능)</button><button data-mode="shutdown" aria-pressed="${S.mode === 'shutdown'}">완전 종료</button></div></div>
         <p class="pwhint">${S.mode === 'hibernate' ? '최대 절전은 꺼진 것과 거의 같고, 정한 시간에 프로그램이 컴퓨터를 켤 수 있어요. 처음 한 번 아래 <b>깨우기 시험</b>으로 이 컴퓨터에서 되는지 확인해 주세요.' : '완전 종료는 BIOS에서 켜는 시간(RTC 알람)을 설정해야 정해진 시간에 켜져요. 여기서 정한 켜는 시간은 최대 절전일 때만 쓰여요.'}</p>
@@ -128,10 +134,11 @@
       <section class="card"><h3>🧪 깨우기 시험</h3><p class="pwhint">누르면 <b>1분 뒤 최대 절전</b>에 들어가고, 그로부터 <b>3분 뒤</b> 컴퓨터가 스스로 켜져야 해요. 켜진 뒤 이 화면 '최근 기록'에 🟢 깨어났어요가 보이면 성공이에요. 컴퓨터를 쓰는 사람이 없을 때 해 주세요.</p>
         <button class="savebtn alt" id="pcTest" ${pw.test_pending ? 'disabled' : ''}>${pw.test_pending ? '시험 중… (1분 뒤 절전)' : '깨우기 시험하기'}</button>
         <p class="pwhint">바탕화면의 <b>'오늘은 컴퓨터 끄지 않기'</b>를 눌러도 그날 밤은 꺼지지 않아요.</p></section></div>`;
-    $('pc').querySelectorAll('[data-d]').forEach(x => x.onchange = () => { const d = S.days[x.dataset.d]; d[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; renderPower(); });
+    $('pc').querySelectorAll('[data-d]').forEach(x => x.onchange = () => { const d = x.dataset.d === 'v' ? S.vacation : S.days[x.dataset.d]; d[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; renderPower(); });
     $('pc').querySelectorAll('[data-copy]').forEach(x => x.onclick = () => { if (x.dataset.copy === 'wd') for (let i = 1; i < 5; i++) S.days[i] = { ...S.days[0] }; else S.days[6] = { ...S.days[5] }; renderPower(); });
     $('pc').querySelectorAll('[data-mode]').forEach(x => x.onclick = () => { S.mode = x.dataset.mode; renderPower(); });
     $('pcOn').onchange = e => { S.enabled = e.target.checked; renderPower(); };
+    if ($('pcVac')) $('pcVac').onchange = e => { S.use_vacation = e.target.checked; renderPower(); };
     $('pcWarn').onchange = e => { S.warn_min = +e.target.value; renderPower(); };
     $('pcProt').onchange = e => { S.protect_study = e.target.checked; renderPower(); };
     $('pcMax').onchange = e => { S.postpone_max = +e.target.value; renderPower(); };
@@ -282,7 +289,11 @@
       : !Object.keys(SK).length ? '<p class="tnone">아직 기록이 쌓이는 중이에요. 영어·국어·교재 문제를 풀면 여기에 나타나요.</p>'
       : order.filter(k => SK[k]).map(k => subj(SK[k])).join('')}</section>`;
     const tbCard = kid !== 'inwoo' ? '' : `<section class="card dictcard" id="tbCard" style="margin-top:14px"><h3>📘 학원 영어 교재 <small class="logsub">불러오는 중…</small></h3></section>`;
-    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    const SC = R.school, Y = SC && SC.year_summary, PH = { term: '학기 중', term_end: '학년 마무리 점검 기간', winter: '겨울방학', summer: '여름방학', year_end: '학년말 방학', vacation: '방학' };
+    const schoolCard = !SC ? '' : `<section class="card ysum" style="margin-top:14px"><h3>🏫 학사일정 <small class="logsub">${PH[SC.today.phase] || ''}${SC.today.name ? ' · ' + esc(SC.today.name) : ''}${SC.today.school_days_left != null ? ` · 종업식까지 수업 ${SC.today.school_days_left}일` : ''}${SC.today.next_vacation ? ` · 다음 방학 ${esc(SC.today.next_vacation.name)} ${SC.today.next_vacation.start.slice(5).replace('-', '/')}` : ''}</small></h3>
+      <p class="pwhint">${{ term: '평소 코스로 공부해요.', term_end: '오늘의 코스가 한 해 배운 주제를 고루 돌며 마무리 점검을 해요. 아래 정리가 2학년 시작점이 돼요.', winter: '방학 동안 코스가 복습과 약한 부분 보충 위주예요.', summer: '방학 동안 코스가 복습과 약한 부분 보충 위주예요.', year_end: '다음 학년 계산 단계까지 열려 있어요 (잘하면 저절로 올라가요). 3월에 새 학사일정을 넣어 주세요.' }[SC.today.phase] || ''}</p>
+      ${Y ? `<h4 class="th4">학년 마무리 정리</h4>${Y.subjects.filter(s => s.strong.length || s.weak.length).map(s => `<div class="ysub"><b>${esc(s.subject_ko)}</b> <small>기능 ${s.skills}개</small><div class="chips">${s.strong.map(x => `<span class="chip">${esc(x)}</span>`).join('')}${s.weak.map(x => `<span class="chip w">${esc(x)}</span>`).join('')}</div></div>`).join('') || '<p class="tnone">아직 정리할 기록이 적어요</p>'}<p class="tnone">초록 = 잘함 · 빨강 = 아직 도움이 필요</p>` : ''}</section>`;
+    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${schoolCard}${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
     bindView(); if (kid === 'inwoo') loadTextbook();
     async function loadTextbook() {
       const box = $('tbCard'); if (!box) return;

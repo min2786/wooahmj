@@ -366,7 +366,11 @@ async function pointsApi(req, env, path, u, ctx) {
     if (ENGINE_PROFILE[uid] && uid !== 'ain' && math && !math.off) {
       try { const r = await engineFetch(env, '/api/v1/questions/progress/' + ENGINE_PROFILE[uid], {}, { timeoutMs: 6000 }); if (r.ok) advance = (await r.json()).advance_grades ?? 0; } catch {}
     }
-    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, advance, dict, week: { ...att.results[0], points_x2: pts.results[0].x2 },
+    let school = null;   // v3.23.0 학사일정: 지금 학기·방학, 학년 마무리 정리
+    if (ENGINE_PROFILE[uid] && engineConfigured(env)) {
+      try { const r = await engineFetch(env, '/api/v1/school/' + ENGINE_PROFILE[uid], {}, { timeoutMs: 6000 }); if (r.ok) { const d = await r.json(); if (d.calendar) school = { today: d.today, year_summary: d.year_summary, periods: d.calendar.periods, year_end: d.calendar.year_end }; } } catch {}
+    }
+    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, advance, dict, school, week: { ...att.results[0], points_x2: pts.results[0].x2 },
       recent: recent.results, kor: Object.values(korMap), eng: Object.values(engMap), math, ladder: MATH_LADDER_KO,
       nuri: nuri.results.map(r => ({ ...r, indicators: JSON.parse(r.indicators || '[]') })), books: prog.results });
   }
@@ -530,8 +534,12 @@ async function buildCourse(env, u, n) {
     if (sw || kstDay().slice(-1) % 2) slots.push({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag: sw ? 'ch' : 'lk', label: sw ? '다시 해 봐요' : '이야기 듣기', sub: '듣고 그림 고르기' });
     else slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || AIN_ENG.reduce((a, x) => ((plays.eng || {})[x] || 0) < ((plays.eng || {})[a] || 0) ? x : a), 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
   } else {
+    // v3.23.0 학사일정: 겨울방학 = 복습·약한 부분 보충, 종업식 전 10 수업일 = 학년 마무리 점검(덜 해 본 주제 고루), 학년말 방학 = 다음 학년 미리 보기
+    let phase = 'term';
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/school/' + ENGINE_PROFILE[u.id] + '/today', undefined, 4000); if (ok && d.known) phase = d.phase; } catch {}
+    const vac = phase === 'winter' || phase === 'summer', wrap = phase === 'term_end', pre = phase === 'year_end';
     // 0) 매일 받아쓰기 (5문장)
-    slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: '매일 받아쓰기', sub: '듣고 공책에 써요' });
+    slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: vac ? '방학 받아쓰기' : '매일 받아쓰기', sub: '듣고 공책에 써요' });
     // 1) 도전: 엔진이 본 약점 → 복습할 때 → 아직 안 한 국어 주제
     // 학원 교재가 들어와 있으면 영어 칸이 매일 교재를 따라가므로, 도전 칸에는 교재를 다시 넣지 않음
     let tb = null;
@@ -539,7 +547,10 @@ async function buildCourse(env, u, n) {
     const ew0 = recOf(sum, 'en', 'weak'), ew = tb && ew0 === 'gk001' ? null : ew0;
     const kw = recOf(sum, 'ko', 'weak'), lw = recOf(sum, 'life', 'weak'), ww = recOf(sum, 'wise', 'weak');
     const playSlot = (subj, unit, tag, label) => { const t = PLAY_SUBJ[subj][1].find(x => x[0] === unit); return t && { kind: 'play', key: `${subj}.${unit}`, title: `${PLAY_SUBJ[subj][0]} · ${t[1]}`, icon: t[2], tag, label, sub: '6문제' }; };
-    let ch = kw ? korSlot(kw, 'ch', '지난번에 어려웠던 주제') : ew ? engSlot(ew, 'ch', '지난번에 어려웠던 것')
+    // 학년 마무리 점검: 약점보다 '오래 안 해 본 국어 주제'를 먼저 (한 해 배운 것을 고루 확인)
+    const korLeast = () => [...korChoice].sort((a, b) => (plays.kor[a[0]] || 0) - (plays.kor[b[0]] || 0))[0];
+    let ch = wrap ? korSlot(korLeast()[0], 'ch', '1학년 마무리 점검')
+      : kw ? korSlot(kw, 'ch', vac ? '방학 보충 · 어려웠던 주제' : '지난번에 어려웠던 주제') : ew ? engSlot(ew, 'ch', '지난번에 어려웠던 것')
       : lw ? playSlot('life', lw, 'ch', '지난번에 어려웠던 것') : ww ? playSlot('wise', ww, 'ch', '지난번에 어려웠던 것') : null;
     if (!ch) {
       const kd = recOf(sum, 'ko', 'due');
@@ -555,7 +566,11 @@ async function buildCourse(env, u, n) {
     // 숨은 목표가 빠듯하거나 늦으면 계산 칸을 그 주제로 고정 (아이에게는 그냥 '오늘의 계산')
     try { const { ok, d } = await engineJson(env, u.id, '/api/v1/goals/focus/' + ENGINE_PROFILE[u.id], undefined, 5000);
       if (ok && d.course_topic && topics.includes(d.course_topic)) topic = d.course_topic; } catch {}
-    slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: '새로 배우기', sub: '10문제' });
+    // 방학: 엔진이 '도움이 필요'로 본 계산 주제를 먼저 (방학 보충)
+    const mw = vac ? recOf(sum, 'math', 'weak') : null;
+    if (mw && topics.includes(mw)) topic = mw;
+    const mlabel = vac ? (mw ? '방학 보충' : '방학 복습') : wrap ? '1학년 마무리 점검' : pre ? '2학년 미리 보기' : '새로 배우기';
+    slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: mlabel, sub: '10문제' });
     // 3) 매일 영어: 학원 교재가 들어와 있으면 교재 진도(복습 + 다음 시간 미리 보기), 아니면 복습할 단원 (도전 칸과 겹치지 않게)
     const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);
     const eu = [tb && 'gk001', ed, ef, 'colors', 'animals'].find(x => x && !(ch.kind === 'eng' && ch.key === x));

@@ -178,3 +178,6 @@
 .lxgrid>section:last-child{grid-column:auto}.pwopt .savebtn{width:auto}
 @media (max-width:760px){.lxgrid>section:last-child{grid-column:1/-1}}
 .lxsearch .savebtn{white-space:nowrap;flex:none}
+.pwtab tr.vac th{font-size:13px;line-height:1.15;color:#2f7d5b;width:auto;white-space:nowrap}.pwtab tr.vac{background:#f1f9ec}.pwtab tr.vac.off{opacity:.55}
+.vacsw{display:flex;gap:6px;align-items:center;margin:10px 0 2px;font-size:14px;color:#47291d}
+.ysum .ysub{border-top:1px solid #f6e6da;padding:8px 0}.ysum .ysub b{font:16px Jua;color:#47291d}.ysum .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.ysum .chip{font-size:13px;padding:3px 9px;border-radius:999px;background:#eef7e6;color:#356b1f}.ysum .chip.w{background:#fde9e3;color:#b4482d}

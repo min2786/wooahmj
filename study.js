@@ -749,7 +749,7 @@
     const r = await engStart('/api/engine/eng/start', { unit }, btn); if (!r) return;
     engQuiz('eng', r.set, `영어 놀이 · ${r.title}`, r.items.map(x => ({
       prompt: x.prompt, pic: x.show === '🔊' ? '🔊 눌러서 들어요' : x.show, picKind: x.show === '🔊' ? 'listen' : EMOJI_ONLY(x.show) ? 'emoji' : 'big',
-      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, teach: x.teach, support: x.support, prereq: x.prereq, type: x.type, preview: x.preview,
+      choices: x.choices, say: x.speak, lang: 'en', clang: x.choice_lang, noCsay: x.type === 'hear_spell' || x.type === 'read_pick', teach: x.teach, support: x.support, prereq: x.prereq, type: x.type, preview: x.preview,
       hint: x.hint || (x.speak ? '🔊를 눌러 다시 들어 볼까요?' : '그림을 다시 보고 골라 봐요') })), { unit });
   }
   async function engStart(path, body, btn) {

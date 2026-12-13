@@ -506,16 +506,16 @@ async function buildCourse(env, u, n) {
       const unit = w || d || fresh, t = list.find(x => x[0] === unit);
       return { kind: 'play', key: `${subj}.${unit}`, title: `${PLAY_SUBJ[subj][0]} · ${t[1]}`, icon: t[2], tag: w ? 'ch' : tagNew, label: w ? '다시 해 봐요' : d ? '복습할 때가 됐어요' : '매일 ' + PLAY_SUBJ[subj][0], sub: '6문제' }; };
     slots.push(ainSlot('read', 'nw'));
-    // 한글 쓰기: 모음을 어느 정도 하면 자음으로 (끝낸 모음 세트 8개 = 글자마다 2~3번)
+    // 한글 쓰기: 모음 → 자음 (자모는 이미 배워서 빠르게 확인하고 넘어감)
     const wv = (await env.DB.prepare("SELECT COUNT(*) AS n FROM engine_sets WHERE user_id = ? AND kind = 'write' AND finished_at IS NOT NULL AND meta LIKE '%w_vowel%'").bind(u.id).first())?.n || 0;
-    const wu = WRITE_UNITS[wv >= 8 ? 1 : 0];
+    const wu = WRITE_UNITS[wv >= 3 ? 1 : 0];   // 자모는 이미 배움 → 모음 3세트 뒤 자음으로
     slots.push({ kind: 'write', key: wu[0], title: `한글 쓰기 · ${wu[1]}`, icon: wu[2], tag: 'nw', label: '매일 한글 쓰기', sub: '3글자 · 펜으로' });
     slots.push(ainSlot('num', 'nw'));
     // 영어는 매일 (약한 단원 → 복습할 때 → 좋아하는 단원), 이야기 듣기도 매일 (4칸)
     const ew = recOf(sum, 'en', 'weak'), ed = recOf(sum, 'en', 'due'), ef = most(plays.eng), sw = recOf(sum, 'story', 'weak');
     // 넷째 칸: 영어와 이야기 듣기를 하루씩 번갈아 (놀이는 자유 공부로)
     if (sw || kstDay().slice(-1) % 2) slots.push({ kind: 'play', key: 'story.stories', title: '이야기 듣기', icon: '📚', tag: sw ? 'ch' : 'lk', label: sw ? '다시 해 봐요' : '이야기 듣기', sub: '듣고 그림 고르기' });
-    else slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || ef || 'animals', 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
+    else slots.push(ew ? engSlot(ew, 'ch', '다시 해 봐요') : engSlot(ed || AIN_ENG.reduce((a, x) => ((plays.eng || {})[x] || 0) < ((plays.eng || {})[a] || 0) ? x : a), 'lk', ed ? '복습할 때가 됐어요' : '매일 영어'));
   } else {
     // 0) 매일 받아쓰기 (5문장)
     slots.push({ kind: 'dict', key: null, title: '받아쓰기 · 5문장', icon: '✏️', tag: 'nw', label: '매일 받아쓰기', sub: '듣고 공책에 써요' });
@@ -615,7 +615,12 @@ const KOR_OPEN = new Set(['[2국01-04]', '[2국02-01]', '[2국05-02]', '[2국03-
 const NURI_X2 = 2;
 const ENG_UNITS = [['abc1', '알파벳 A~M', '🔤'], ['abc2', '알파벳 N~Z', '🔡'], ['sound', '첫소리 찾기', '👂'], ['animals', '동물', '🐶'], ['colors', '색깔', '🎨'],
   ['numbers', '숫자 1~10', '🔢'], ['food', '과일·음식', '🍎'], ['body', '내 몸', '✋'], ['things', '내 물건', '🎒'], ['hello', '인사말', '👋'],
-  ['gk001', '교재 영어', '📘']];   // gk001: 인우 학원 교재(GK001) 진도 따라가기 — 인우만
+  ['ph_a', '짧은 a: cat · hat · bag', '🐱'], ['ph_e', '짧은 e: bed · hen · ten', '🛏️'], ['ph_i', '짧은 i: pig · six · lip', '🐷'],
+  ['ph_o', '짧은 o: dog · fox · box', '🦊'], ['ph_u', '짧은 u: sun · bus · cup', '☀️'], ['ph_magic', '매직 e: cake · kite · bone', '🪄'],
+  ['sight', '사이트 워드: she · my · all', '👀'],
+  ['gk001', '교재 영어', '📘']];
+// 아인 영어 학원 Level C 진도(단모음 → 매직 e, 사이트 워드)에 맞춘 순서 — 덜 한 단원부터
+const AIN_ENG = ['ph_magic', 'sight', 'ph_e', 'ph_o', 'ph_u', 'ph_a', 'ph_i'];   // gk001: 인우 학원 교재(GK001) 진도 따라가기 — 인우만
 const TEXTBOOK_KIDS = new Set(['inwoo']);   // 아인이 놀이 1개 = 1P
 const LIFE_UNITS = [['clock_hour', '시계: 몇 시', '🕐'], ['clock_half', '시계: 몇 시 30분', '🕜'], ['clock_5', '시계: 5분 단위', '⏰'],
   ['money1', '돈 세기: 10원·100원', '🪙'], ['money2', '돈 세기: 500원·1000원', '💵'], ['length', '길이 비교', '📏'],
@@ -625,7 +630,7 @@ const WISE_UNITS = [['school', '학교', '🏫'], ['people', '사람들', '👨�
 // 한글떼기 교재 순서: 모음 → 패밀리(가~기·나~니 …) → 낱말
 const READ_UNITS = [['r_vowel', '모음 글자: 아 야 어 여 …', '🔤'], ['f1', '가~기 · 나~니 패밀리', '🔠'], ['f2', '다~디 · 라~리 패밀리', '🔠'], ['f3', '마~미 · 바~비 패밀리', '🔠'],
   ['f4', '사~시 · 아~이 패밀리', '🔠'], ['f5', '자~지 · 차~치 패밀리', '🔠'], ['f6', '카~키 · 타~티 패밀리', '🔠'], ['f7', '파~피 · 하~히 패밀리', '🔠'], ['r_word', '낱말 읽기', '📖']];
-const NUM_UNITS = [['n_count', '세어 보기 (10개씩 묶어)', '🔢'], ['n_order', '수의 순서 (1~100)', '➡️'], ['n_chart', '수 배열표', '💯'], ['n_compare', '더 큰 수', '⚖️'], ['n_split', '모으기·가르기', '🍡']];
+const NUM_UNITS = [['n_count', '세어 보기 (10개씩 묶어)', '🔢'], ['n_order', '수의 순서 (1~100)', '➡️'], ['n_chart', '수 배열표', '💯'], ['n_compare', '더 큰 수', '⚖️'], ['n_split', '모으기·가르기', '🍡'], ['n_add20', '20까지 덧셈: 10과 몇 · 같은 수', '➕']];
 const PLAY_SUBJ = { life: ['생활 수학', LIFE_UNITS], wise: ['슬기로운 생활', WISE_UNITS], story: ['이야기 듣기', [['stories', '이야기 듣기', '📚']]],
   read: ['한글 읽기', READ_UNITS], num: ['수 놀이', NUM_UNITS] };
 const AIN_PLAY = new Set(['story', 'read', 'num']);

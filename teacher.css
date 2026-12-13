@@ -163,3 +163,18 @@
 @media (max-width:760px){.pwgrid{grid-template-columns:1fr}.pwnext{grid-template-columns:1fr 1fr}}
 .pwchk i{font-style:normal}
 @media (max-width:600px){.pwtab .pwchk i{display:none}.pwtab input[type=time]{margin-left:3px;font-size:14px;padding:4px;max-width:118px}.pwtab th,.pwtab td{padding:5px 2px}}
+/* 📖 낱말 사전 */
+.lxsearch{display:flex;gap:8px;margin:4px 0 12px}.lxsearch input{flex:1;font:16px system-ui;padding:9px 12px;border:1px solid #efd3c2;border-radius:12px}.lxsearch .savebtn{width:auto}
+.lxhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.lxw{font:26px Jua;color:#47291d}
+.chip{display:inline-block;font-size:12px;padding:3px 8px;border-radius:999px;background:#fff1e8;color:#8a5a3d;border:1px solid #f3dccd}
+.lxsense{font-size:14px;color:#47291d;line-height:1.55;padding:6px 0;border-bottom:1px dashed #f3dccd}.lxsense small{color:#a07a62}
+.lxfits{display:grid;gap:6px;margin:10px 0}.lxfit{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;background:#fffaf5;border-radius:12px;padding:8px 10px;font-size:13px}.lxfit b{font:15px Jua}.lxfit small{width:100%;color:#8a6a55}
+.lxlinks{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}.lxlinks a{font-size:13px;color:#d0603e}
+.lxnote{font-size:12px;color:#a07a62;margin:8px 0 0}
+.lxwords{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:8px 0}
+.lxword{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border-radius:12px;border:1px solid #f0d8c6;background:#fff;cursor:pointer;text-align:left}
+.lxword b{font:17px Jua;color:#47291d}.lxword small{font-size:12px;color:#8a6a55}.lxword i{font-style:normal;font-size:11px;color:#3f9a24}.lxword.st-new i{color:#d0603e}
+.lxpats{display:flex;flex-wrap:wrap;gap:6px 12px;margin:6px 0}.lxage{width:70px;font:14px system-ui;padding:6px 8px;border:1px solid #efd3c2;border-radius:10px}
+.lxgrid>section:last-child{grid-column:auto}.pwopt .savebtn{width:auto}
+@media (max-width:760px){.lxgrid>section:last-child{grid-column:1/-1}}
+.lxsearch .savebtn{white-space:nowrap;flex:none}

@@ -141,15 +141,71 @@
     $('pcOff').onclick = async () => { if (!confirm('1분 뒤 집 컴퓨터를 끌까요?' + (pw.studying ? '\n지금 아이가 공부 중이에요!' : ''))) return; if (await pwPost('off-now', { confirm: true })) toast('1분 뒤 꺼져요'); renderPower(); };
     $('pcTest').onclick = async () => { if (!confirm('1분 뒤 최대 절전에 들어가고, 3분 뒤 스스로 켜지는지 시험해요. 진행할까요?')) return; if (await pwPost('test-wake', {})) toast('1분 뒤 절전에 들어가요. 4~5분 뒤 다시 열어 보세요'); renderPower(); };
   }
+  // ── 📖 낱말 사전 · 아이에게 맞는 영단어 ──
+  const LX = { q: '', res: null, kid: 'ain', purpose: 'listen', pick: null, prof: null, busy: false };
+  const KIDPID = { inwoo: 'HYO_PROFILE_001', ain: 'HYO_PROFILE_002' }, KIDKO = { inwoo: '인우', ain: '아인' };
+  async function loadLex() {
+    $('lex').innerHTML = '<p class="tload">낱말 사전을 여는 중…</p>';
+    const [pf, pk] = await Promise.all([Auth.call('/api/parent/lexicon/profile/' + KIDPID[LX.kid]),
+      Auth.call('/api/parent/lexicon/en/pick', { method: 'POST', body: { profile_id: KIDPID[LX.kid], purpose: LX.purpose, count: 16 } })]);
+    if ([pf, pk].some(r => r.status === 401)) return Auth.expired();
+    if (pf.error) { $('lex').innerHTML = `<section class="card"><p class="tnone">${pf.error === 'engine_off' ? '🖥️ 집 컴퓨터가 꺼져 있어서 낱말 사전을 열 수 없어요.' : '불러오지 못했어요'}</p></section>`; return; }
+    LX.prof = pf; LX.pick = pk.error ? null : pk; drawLex();
+  }
+  function drawLex() {
+    const R = LX.res, P = LX.prof, pats = P.patterns, prof = P.profile;
+    const card = !R ? '<p class="tnone">영어나 한글 낱말을 찾아보세요. 예: cake, 나비</p>' : R.lang === 'en' ? (() => {
+      const f = R.fit || {}, fitRow = k => f[k] ? `<div class="lxfit"><b>${KIDKO[k]}</b><span>듣기 ${Math.round(f[k].listen.score * 100)}점</span><span>읽기 ${Math.round(f[k].read.score * 100)}점</span><small>${esc((f[k].read.why || []).concat(f[k].listen.why || []).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4).join(' · '))}</small></div>` : '';
+      return `<div class="lxhead"><b class="lxw">${esc(R.word)}</b>${R.found ? `<span class="chip">${esc(R.pattern || '')}</span>${R.aoa ? `<span class="chip">영어권 ${R.aoa}세쯤 배움</span>` : ''}${R.sight ? '<span class="chip">사이트 워드</span>' : ''}` : '<span class="chip">엔진 낱말 표에 없음</span>'}</div>
+        ${(R.ko || []).map(k => `<div class="lxsense"><b>${esc(k.w)}</b> ${esc((k.senses || [])[0] || '')}</div>`).join('')}
+        ${R.mw ? Object.entries(R.mw).map(([n, v]) => `<div class="lxsense"><small>${n === 'elementary' ? 'Merriam-Webster 초등' : 'Merriam-Webster 학습자'}</small> ${esc((v.defs || []).join(' / '))}${v.audio ? ` <button class="savebtn alt sm" data-aud="${esc(v.audio)}">🔊</button>` : ''}</div>`).join('') : `<p class="lxnote">${R.mw_ready ? '이 낱말은 Merriam-Webster에 없어요.' : 'Merriam-Webster 키를 넣으면 초등용 영영 뜻과 원어민 발음이 함께 나와요.'}</p>`}
+        ${R.found ? `<div class="lxfits">${fitRow('ain')}${fitRow('inwoo')}</div>` : ''}
+        <div class="lxlinks"><a href="${esc(R.links.naver)}" target="_blank" rel="noopener">네이버 사전에서 보기 ↗</a><a href="${esc(R.links.cambridge)}" target="_blank" rel="noopener">케임브리지에서 보기 ↗</a></div>`;
+    })() : `<div class="lxhead"><b class="lxw">${esc(R.word)}</b>${R.found ? '' : '<span class="chip">한국어기초사전 초급·중급에 없음</span>'}</div>
+        ${(R.senses || []).map(s => `<div class="lxsense"><span class="chip">${esc(s.level)}</span><small>${esc(s.pos)}</small> ${esc(s.ko)}<br><small>영어: ${esc(s.en)}${s.example ? ` · 예: ${esc(s.example)}` : ''}</small></div>`).join('')}
+        <div class="lxlinks"><a href="${esc(R.links.naver)}" target="_blank" rel="noopener">네이버 국어사전 ↗</a><a href="${esc(R.links.stdict)}" target="_blank" rel="noopener">표준국어대사전 ↗</a></div>`;
+    const words = LX.pick ? LX.pick.words.map(w => `<button class="lxword st-${esc(w.status)}" data-w="${esc(w.word)}" title="${esc(w.why.join(' · '))}"><b>${esc(w.word)}</b><small>${esc((w.ko || [])[0] || '')}</small><i>${w.status === 'new' ? '새 낱말' : w.status === 'strong' ? '잘함' : '연습 중'}</i></button>`).join('') : '<p class="tnone">추천을 불러오지 못했어요</p>';
+    $('lex').innerHTML = `<div class="pwgrid lxgrid">
+      <section class="card"><h3>📖 낱말 찾기</h3><form class="lxsearch" id="lxForm"><input id="lxQ" placeholder="cake, 나비 …" value="${esc(LX.q)}" autocomplete="off"><button class="savebtn" ${LX.busy ? 'disabled' : ''}>찾기</button></form>${card}
+        <p class="lxnote">한국어: 국립국어원 한국어기초사전 · 영어: 습득 연령(Kuperman 2012), 구체성(Brysbaert 2014), 철자 패턴</p></section>
+      <section class="card"><h3>🎯 ${KIDKO[LX.kid]}에게 맞는 영단어</h3>
+        <div class="vseg sm"><button data-k="ain" aria-pressed="${LX.kid === 'ain'}">아인</button><button data-k="inwoo" aria-pressed="${LX.kid === 'inwoo'}">인우</button></div>
+        <div class="vseg sm" style="margin-top:8px"><button data-p="listen" aria-pressed="${LX.purpose === 'listen'}">듣기용 (그림 고르기)</button><button data-p="read" aria-pressed="${LX.purpose === 'read'}">읽기용</button></div>
+        <p class="pwhint">나이 ${prof.age}세 기준, ${LX.purpose === 'read' ? '배운 철자로 읽을 수 있는 낱말만' : '그림으로 분명하고 한국어로 아는 낱말 위주로'} 골랐어요. 아는 낱말과 새 낱말을 섞어요(새 낱말 ${Math.round(prof.new_share * 100)}%). 낱말을 누르면 '낱말 찾기' 칸에 자세히 나와요.</p>
+        <div class="lxwords">${words}</div>
+        <h4 class="th4">읽기에 쓰는 철자 (배운 것만 체크)</h4>
+        <div class="lxpats">${Object.entries(pats).map(([k, v]) => `<label class="pwchk"><input type="checkbox" data-pat="${k}" ${prof.read_patterns.includes(k) ? 'checked' : ''}>${esc(v)}</label>`).join('')}</div>
+        <div class="pwopt"><span>나이</span><input type="number" id="lxAge" min="3" max="13" step="0.5" value="${prof.age}" class="lxage"><span>새 낱말</span><select id="lxNew">${[0.15, 0.25, 0.35].map(v => `<option value="${v}" ${Math.abs(prof.new_share - v) < 0.01 ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select><button class="savebtn alt sm" id="lxSave">저장</button></div>
+      </section></div>`;
+    $('lxForm').onsubmit = e => { e.preventDefault(); lxFind($('lxQ').value); };
+    $('lex').querySelectorAll('[data-w]').forEach(b => b.onclick = () => lxFind(b.dataset.w).then(() => $('lxForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
+    $('lex').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { LX.kid = b.dataset.k; loadLex(); });
+    $('lex').querySelectorAll('[data-p]').forEach(b => b.onclick = () => { LX.purpose = b.dataset.p; loadLex(); });
+    $('lex').querySelectorAll('[data-aud]').forEach(b => b.onclick = () => { try { new Audio(b.dataset.aud).play(); } catch { /* */ } });
+    $('lxSave').onclick = async () => {
+      const body = { age: Number($('lxAge').value), new_share: Number($('lxNew').value), read_patterns: [...$('lex').querySelectorAll('[data-pat]:checked')].map(x => x.dataset.pat) };
+      const r = await Auth.call('/api/parent/lexicon/profile/' + KIDPID[LX.kid], { method: 'PUT', body });
+      if (r.status === 401) return Auth.expired();
+      toast(r.error ? '저장하지 못했어요' : `${KIDKO[LX.kid]} 기준을 저장했어요`); loadLex();
+    };
+  }
+  async function lxFind(q) {
+    q = String(q || '').trim(); if (!q) return; LX.q = q; LX.busy = true;
+    const lang = /[가-힣]/.test(q) ? 'ko' : 'en';
+    const r = await Auth.call(`/api/parent/lexicon/${lang}/${encodeURIComponent(q.slice(0, 40))}`);
+    LX.busy = false;
+    if (r.status === 401) return Auth.expired();
+    LX.res = r.error ? null : { ...r, lang }; if (r.error) toast('찾지 못했어요'); drawLex();
+  }
   const qs = new URLSearchParams(location.search);
-  let tab = ['report', 'author', 'points', 'pc'].includes(qs.get('tab')) ? qs.get('tab') : 'report', kid = qs.get('kid') === 'ain' ? 'ain' : 'inwoo';
+  let tab = ['report', 'author', 'points', 'pc', 'lex'].includes(qs.get('tab')) ? qs.get('tab') : 'report', kid = qs.get('kid') === 'ain' ? 'ain' : 'inwoo';
   function openTab(t, first) {
     tab = t;
     document.querySelectorAll('.ttab').forEach(x => { x.classList.toggle('on', x.dataset.tab === t); x.setAttribute('aria-selected', x.dataset.tab === t); });
     document.querySelectorAll('.kseg button').forEach(b => b.classList.toggle('on', b.dataset.kid === kid));
-    ['report', 'author', 'points', 'pc'].forEach(x => $('tab-' + x).hidden = x !== t);
+    ['report', 'author', 'points', 'pc', 'lex'].forEach(x => $('tab-' + x).hidden = x !== t);
     history.replaceState(null, '', `/teacher?tab=${t}${t === 'report' ? '&kid=' + kid : ''}`);
-    if (t === 'points') load(); else if (t === 'report') loadReport(); else if (t === 'pc') loadPower(); else renderAuthor();
+    if (t === 'points') load(); else if (t === 'report') loadReport(); else if (t === 'pc') loadPower(); else if (t === 'lex') loadLex(); else renderAuthor();
   }
   document.querySelectorAll('.ttab').forEach(x => {
     x.onclick = e => { if (e.target.closest('.kseg')) return; openTab(x.dataset.tab); };

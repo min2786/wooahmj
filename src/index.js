@@ -416,6 +416,19 @@ async function pointsApi(req, env, path, u, ctx) {
       return await ej('/api/v1/goals/item/' + id, { method: 'PUT', headers: H, body: JSON.stringify(patch) });
     } catch { return json({ error: 'engine_off' }, 503); }
   }
+  // 낱말 사전 · 아이에게 맞는 영단어 (보호자만)
+  if (path.startsWith('/api/parent/lexicon/')) {
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    const sub = path.slice('/api/parent/lexicon'.length);
+    const okRoute = (m === 'GET' && /^\/(en|ko)\/[^/]{1,40}$/.test(sub)) || (m === 'POST' && sub === '/en/pick') || (['GET', 'PUT'].includes(m) && /^\/profile\/HYO_PROFILE_00[12]$/.test(sub));
+    if (!okRoute) return json({ error: 'not_found' }, 404);
+    try {
+      const init = m === 'GET' ? {} : { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(await body(req)) };
+      const r = await engineFetch(env, '/api/v1/lexicon' + sub, init, { timeoutMs: 15000 });
+      const d = await r.json().catch(() => ({}));
+      return r.ok ? json({ ok: true, ...d }) : json({ error: 'engine_refused', detail: d.detail }, 422);
+    } catch { return json({ error: 'engine_off' }, 503); }
+  }
   // 집 컴퓨터 전원 (보호자만): 켜고 끄는 시간, 오늘만 끄지 않기, 지금 끄기, 깨우기 시험
   if (path.startsWith('/api/parent/power')) {
     if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);

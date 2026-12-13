@@ -146,3 +146,20 @@
 .zdrop{border:2.5px dashed #e8c3ad;border-radius:14px;padding:10px;text-align:center;font:14px Jua;color:#b38b6d;margin:4px 0 8px;background:#fffaf6}
 .zdrop.big{padding:26px;margin-top:12px;font-size:16px}.zdrop.on,.rgroup.zon .zdrop{border-color:#ff7657;background:#fff1ea;color:#c2401f}
 .rgroup.zon{outline:3px dashed #ff7657;outline-offset:3px}
+/* 🖥️ 집 컴퓨터 */
+.pwgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:start}.pwgrid>section:last-child{grid-column:1/-1}
+.pwnext{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 12px}.pwnext div{background:#fff8f2;border:1px solid #f3dccd;border-radius:14px;padding:10px}
+.pwnext small{display:block;color:#a07a62;font-size:12px}.pwnext b{font:17px Jua;color:#47291d}
+.pwbtns,.pwcopy,.pwsave{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.pwbtns .savebtn,.pwcopy .savebtn,.pwsave .savebtn,#pwTest{width:auto}
+.savebtn.sm{font-size:13px;padding:6px 12px}
+.pwsw{display:flex;align-items:center;gap:8px;font:17px Jua;color:#47291d;margin:4px 0 10px}.pwsw input{width:22px;height:22px;accent-color:#ff7657}
+.pwtab{width:100%;border-collapse:collapse}.pwtab th,.pwtab td{padding:6px 4px;border-bottom:1px solid #f6e6da;text-align:left}.pwtab thead th{font-size:12px;color:#a07a62;font-weight:400}
+.pwtab tbody th{font:16px Jua;color:#47291d;width:34px}.pwtab tr.we th{color:#e0573a}
+.pwtab td{white-space:nowrap}.pwtab input[type=time]{font:15px system-ui;padding:5px 6px;border:1px solid #efd3c2;border-radius:10px;margin-left:6px}.pwtab input:disabled{opacity:.35}
+.pwchk{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#8a5a3d}.pwchk input{accent-color:#ff7657}
+.pwopt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}.pwopt>span{min-width:84px;font-size:14px;color:#8a5a3d}
+.pwopt select{font:14px system-ui;padding:6px 8px;border:1px solid #efd3c2;border-radius:10px;background:#fff}.vseg.sm{margin:0}.vseg.sm button{font-size:13px;padding:6px 11px}
+.pwhint{font-size:13px;color:#8a6a55;line-height:1.55;background:#fffaf5;border-radius:12px;padding:8px 10px;margin:6px 0}
+@media (max-width:760px){.pwgrid{grid-template-columns:1fr}.pwnext{grid-template-columns:1fr 1fr}}
+.pwchk i{font-style:normal}
+@media (max-width:600px){.pwtab .pwchk i{display:none}.pwtab input[type=time]{margin-left:3px;font-size:14px;padding:4px;max-width:118px}.pwtab th,.pwtab td{padding:5px 2px}}

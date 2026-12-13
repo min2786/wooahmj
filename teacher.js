@@ -83,15 +83,73 @@
 
 
   // ── 탭 ──
+  // ── 🖥️ 집 컴퓨터 전원 ──
+  let pw = null, pwEdit = null;
+  const DK = '월화수목금토일';
+  const hm = iso => iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '-';
+  async function loadPower() {
+    $('pc').innerHTML = '<p class="tload">집 컴퓨터 상태를 불러오는 중…</p>';
+    const r = await Auth.call('/api/parent/power/status');
+    if (r.status === 401) return Auth.expired();
+    if (r.error) { $('pc').innerHTML = `<section class="card"><h3>🖥️ 집 컴퓨터</h3><p class="tnone">${r.error === 'engine_off' ? '집 컴퓨터가 꺼져 있거나 엔진이 연결되지 않았어요. 켜져 있을 때 설정할 수 있어요.' : '불러오지 못했어요'}</p></section>`; return; }
+    pw = r; pwEdit = JSON.parse(JSON.stringify(r.settings)); renderPower();
+  }
+  async function pwPost(sub, b, method = 'POST') {
+    const r = await Auth.call('/api/parent/power/' + sub, { method, body: b });
+    if (r.status === 401) return Auth.expired();
+    if (r.error) { toast(r.detail ? (typeof r.detail === 'string' ? r.detail : '입력값을 확인해 주세요') : '집 컴퓨터에 전하지 못했어요'); return null; }
+    pw = r; return r;
+  }
+  function renderPower() {
+    const S = pwEdit, live = pw.settings, dirty = JSON.stringify(S) !== JSON.stringify(live);
+    const nextLine = live.enabled ? `<div class="pwnext"><div><small>다음에 꺼짐</small><b>${pw.skip_tonight ? '오늘 밤은 안 꺼요' : hm(pw.next_off)}</b></div><div><small>다음에 켜짐</small><b>${hm(pw.next_on)}</b></div><div><small>지금</small><b>${pw.studying ? '📚 아이가 공부 중' : '조용해요'}</b></div></div>` : '<p class="tnone">자동으로 켜고 끄기가 꺼져 있어요. 아래에서 시간을 정하고 켜 주세요.</p>';
+    const rows = S.days.map((d, i) => `<tr class="${i >= 5 ? 'we' : ''}"><th>${DK[i]}</th>
+      <td><label class="pwchk"><input type="checkbox" data-d="${i}" data-k="use_on" ${d.use_on ? 'checked' : ''} aria-label="${DK[i]}요일 켜기"><i>켜기</i></label><input type="time" data-d="${i}" data-k="on" value="${d.on}" ${d.use_on ? '' : 'disabled'}></td>
+      <td><label class="pwchk"><input type="checkbox" data-d="${i}" data-k="use_off" ${d.use_off ? 'checked' : ''} aria-label="${DK[i]}요일 끄기"><i>끄기</i></label><input type="time" data-d="${i}" data-k="off" value="${d.off}" ${d.use_off ? '' : 'disabled'}></td></tr>`).join('');
+    const LOGI = { on: '🟢', off: '⚫', warn: '⏰', wait: '📚', skip: '🌙', setup: '⚙️', test: '🧪' };
+    $('pc').innerHTML = `<div class="pwgrid">
+      <section class="card"><h3>🖥️ 집 컴퓨터 지금</h3>${nextLine}
+        <div class="pwbtns">${live.enabled ? `<button class="savebtn alt" id="pcSkip">${pw.skip_tonight ? '↺ 오늘 밤 다시 끄기' : '🌙 오늘만 끄지 않기'}</button>` : ''}
+          <button class="savebtn alt" id="pcOff" ${pw.off_pending ? 'disabled' : ''}>${pw.off_pending ? '1분 뒤 꺼져요…' : '⏻ 지금 끄기'}</button></div>
+        <h4 class="th4">최근 기록</h4>${pw.log.length ? pw.log.map(l => `<div class="err"><span>${LOGI[l.kind] || '•'} ${esc(l.text)}</span><small>${hm(l.created_at)}</small></div>`).join('') : '<p class="tnone">아직 기록이 없어요</p>'}
+      </section>
+      <section class="card"><h3>⏰ 켜고 끄는 시간</h3>
+        <label class="pwsw"><input type="checkbox" id="pcOn" ${S.enabled ? 'checked' : ''}><span>자동으로 켜고 끄기</span></label>
+        <table class="pwtab"><thead><tr><th></th><th>켜는 시간</th><th>끄는 시간</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="pwcopy"><button class="savebtn alt sm" data-copy="wd">월요일 시간을 평일에 모두</button><button class="savebtn alt sm" data-copy="we">토요일 시간을 일요일에도</button></div>
+        <h4 class="th4">세부 옵션</h4>
+        <div class="pwopt"><span>끄는 방식</span><div class="vseg sm"><button data-mode="hibernate" aria-pressed="${S.mode === 'hibernate'}">최대 절전 (켜기 가능)</button><button data-mode="shutdown" aria-pressed="${S.mode === 'shutdown'}">완전 종료</button></div></div>
+        <p class="pwhint">${S.mode === 'hibernate' ? '최대 절전은 꺼진 것과 거의 같고, 정한 시간에 프로그램이 컴퓨터를 켤 수 있어요. 처음 한 번 아래 <b>깨우기 시험</b>으로 이 컴퓨터에서 되는지 확인해 주세요.' : '완전 종료는 BIOS에서 켜는 시간(RTC 알람)을 설정해야 정해진 시간에 켜져요. 여기서 정한 켜는 시간은 최대 절전일 때만 쓰여요.'}</p>
+        <div class="pwopt"><span>끄기 전 알림</span><select id="pcWarn">${[0, 5, 10, 15, 30].map(n => `<option value="${n}" ${S.warn_min === n ? 'selected' : ''}>${n ? n + '분 전' : '알림 없음'}</option>`).join('')}</select></div>
+        <div class="pwopt"><span>공부 중이면</span><label class="pwchk"><input type="checkbox" id="pcProt" ${S.protect_study ? 'checked' : ''}>끝날 때까지 미루기</label>
+          <select id="pcMax" ${S.protect_study ? '' : 'disabled'}>${[30, 60, 90, 120].map(n => `<option value="${n}" ${S.postpone_max === n ? 'selected' : ''}>최대 ${n}분</option>`).join('')}</select></div>
+        <div class="pwsave"><button class="savebtn" id="pcSave" ${dirty ? '' : 'disabled'}>${dirty ? '저장하기' : '저장됨'}</button>${dirty ? '<button class="savebtn alt" id="pcUndo">되돌리기</button>' : ''}</div>
+      </section>
+      <section class="card"><h3>🧪 깨우기 시험</h3><p class="pwhint">누르면 <b>1분 뒤 최대 절전</b>에 들어가고, 그로부터 <b>3분 뒤</b> 컴퓨터가 스스로 켜져야 해요. 켜진 뒤 이 화면 '최근 기록'에 🟢 깨어났어요가 보이면 성공이에요. 컴퓨터를 쓰는 사람이 없을 때 해 주세요.</p>
+        <button class="savebtn alt" id="pcTest" ${pw.test_pending ? 'disabled' : ''}>${pw.test_pending ? '시험 중… (1분 뒤 절전)' : '깨우기 시험하기'}</button>
+        <p class="pwhint">바탕화면의 <b>'오늘은 컴퓨터 끄지 않기'</b>를 눌러도 그날 밤은 꺼지지 않아요.</p></section></div>`;
+    $('pc').querySelectorAll('[data-d]').forEach(x => x.onchange = () => { const d = S.days[x.dataset.d]; d[x.dataset.k] = x.type === 'checkbox' ? x.checked : x.value; renderPower(); });
+    $('pc').querySelectorAll('[data-copy]').forEach(x => x.onclick = () => { if (x.dataset.copy === 'wd') for (let i = 1; i < 5; i++) S.days[i] = { ...S.days[0] }; else S.days[6] = { ...S.days[5] }; renderPower(); });
+    $('pc').querySelectorAll('[data-mode]').forEach(x => x.onclick = () => { S.mode = x.dataset.mode; renderPower(); });
+    $('pcOn').onchange = e => { S.enabled = e.target.checked; renderPower(); };
+    $('pcWarn').onchange = e => { S.warn_min = +e.target.value; renderPower(); };
+    $('pcProt').onchange = e => { S.protect_study = e.target.checked; renderPower(); };
+    $('pcMax').onchange = e => { S.postpone_max = +e.target.value; renderPower(); };
+    if ($('pcUndo')) $('pcUndo').onclick = () => { pwEdit = JSON.parse(JSON.stringify(pw.settings)); renderPower(); };
+    $('pcSave').onclick = async () => { $('pcSave').disabled = true; if (await pwPost('settings', S, 'PUT')) { pwEdit = JSON.parse(JSON.stringify(pw.settings)); toast('집 컴퓨터에 저장했어요'); } renderPower(); };
+    if ($('pcSkip')) $('pcSkip').onclick = async () => { if (await pwPost('skip-tonight', { skip: !pw.skip_tonight })) toast(pw.skip_tonight ? '오늘 밤은 끄지 않아요' : '오늘 밤에도 정한 시간에 꺼요'); renderPower(); };
+    $('pcOff').onclick = async () => { if (!confirm('1분 뒤 집 컴퓨터를 끌까요?' + (pw.studying ? '\n지금 아이가 공부 중이에요!' : ''))) return; if (await pwPost('off-now', { confirm: true })) toast('1분 뒤 꺼져요'); renderPower(); };
+    $('pcTest').onclick = async () => { if (!confirm('1분 뒤 최대 절전에 들어가고, 3분 뒤 스스로 켜지는지 시험해요. 진행할까요?')) return; if (await pwPost('test-wake', {})) toast('1분 뒤 절전에 들어가요. 4~5분 뒤 다시 열어 보세요'); renderPower(); };
+  }
   const qs = new URLSearchParams(location.search);
-  let tab = ['report', 'author', 'points'].includes(qs.get('tab')) ? qs.get('tab') : 'report', kid = qs.get('kid') === 'ain' ? 'ain' : 'inwoo';
+  let tab = ['report', 'author', 'points', 'pc'].includes(qs.get('tab')) ? qs.get('tab') : 'report', kid = qs.get('kid') === 'ain' ? 'ain' : 'inwoo';
   function openTab(t, first) {
     tab = t;
     document.querySelectorAll('.ttab').forEach(x => { x.classList.toggle('on', x.dataset.tab === t); x.setAttribute('aria-selected', x.dataset.tab === t); });
     document.querySelectorAll('.kseg button').forEach(b => b.classList.toggle('on', b.dataset.kid === kid));
-    ['report', 'author', 'points'].forEach(x => $('tab-' + x).hidden = x !== t);
+    ['report', 'author', 'points', 'pc'].forEach(x => $('tab-' + x).hidden = x !== t);
     history.replaceState(null, '', `/teacher?tab=${t}${t === 'report' ? '&kid=' + kid : ''}`);
-    if (t === 'points') load(); else if (t === 'report') loadReport(); else renderAuthor();
+    if (t === 'points') load(); else if (t === 'report') loadReport(); else if (t === 'pc') loadPower(); else renderAuthor();
   }
   document.querySelectorAll('.ttab').forEach(x => {
     x.onclick = e => { if (e.target.closest('.kseg')) return; openTab(x.dataset.tab); };

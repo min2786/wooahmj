@@ -416,6 +416,19 @@ async function pointsApi(req, env, path, u, ctx) {
       return await ej('/api/v1/goals/item/' + id, { method: 'PUT', headers: H, body: JSON.stringify(patch) });
     } catch { return json({ error: 'engine_off' }, 503); }
   }
+  // 집 컴퓨터 전원 (보호자만): 켜고 끄는 시간, 오늘만 끄지 않기, 지금 끄기, 깨우기 시험
+  if (path.startsWith('/api/parent/power')) {
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    const sub = path.slice('/api/parent/power'.length) || '/status';
+    const allow = { 'GET /status': 1, 'PUT /settings': 1, 'POST /skip-tonight': 1, 'POST /off-now': 1, 'POST /test-wake': 1 };
+    if (!allow[`${m} ${sub}`]) return json({ error: 'not_found' }, 404);
+    try {
+      const init = m === 'GET' ? {} : { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(await body(req)) };
+      const r = await engineFetch(env, '/api/v1/power' + sub, init, { timeoutMs: 20000 });
+      const d = await r.json().catch(() => ({}));
+      return r.ok ? json({ ok: true, ...d }) : json({ error: 'engine_refused', detail: d.detail }, 422);
+    } catch { return json({ error: 'engine_off' }, 503); }
+  }
   // 학습 효과 리포트 (보호자만)
   if (path === '/api/parent/effect' && m === 'GET') {
     const uid = new URL(req.url).searchParams.get('user') || 'inwoo', days = Number(new URL(req.url).searchParams.get('days') || 28);

@@ -182,3 +182,9 @@
 .vacsw{display:flex;gap:6px;align-items:center;margin:10px 0 2px;font-size:14px;color:#47291d}
 .ysum .ysub{border-top:1px solid #f6e6da;padding:8px 0}.ysum .ysub b{font:16px Jua;color:#47291d}.ysum .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.ysum .chip{font-size:13px;padding:3px 9px;border-radius:999px;background:#eef7e6;color:#356b1f}.ysum .chip.w{background:#fde9e3;color:#b4482d}
 .nraw summary{cursor:pointer;font-size:13px;color:#a07a62;margin-top:6px}.nraw pre{white-space:pre-wrap;font:13px/1.5 system-ui;background:#fffaf5;border:1px solid #f6e6da;border-radius:10px;padding:10px;margin:6px 0 0;color:#47291d}
+.ppr .pcur{background:#fff8f3;border:1px solid #f6e0d3;border-radius:16px;padding:12px 14px;margin-bottom:10px}.ppr .pt b{font:17px Jua;color:#56280f}.ppr .pt small{color:#a07a62}
+.pchip{font:12px Jua;border-radius:8px;padding:2px 8px;margin-left:4px}.pchip.new{background:#ffe1d8;color:#c9532f}.pchip.wait{background:#fff3cf;color:#9a6a00}.pchip.done{background:#eaf6e1;color:#356b1f}
+.pwhy{font-size:14px;color:#5a3a2c;margin:6px 0 10px}.pwhy b{color:#c9532f}.pbtns{display:flex;gap:8px;flex-wrap:wrap}.pbtns .savebtn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.pup{cursor:pointer}.pdrop{margin-top:10px;border:2px dashed #ffb59f;border-radius:12px;padding:12px;text-align:center;font-size:14px;color:#8b4d37;background:#fff}.pdrop.on{background:#ffe9df}
+.pnew{display:flex;gap:8px;align-items:center;margin:6px 0 4px}.pnew select{font:15px 'Gowun Dodum';border:1px solid #f0cdbb;border-radius:10px;padding:6px 8px;background:#fff}
+.pbtns .savebtn{flex:0 1 220px;padding:10px 16px}.pbtns a.savebtn{background:#ff7657;color:#fff}.pnew .savebtn{flex:0 0 auto;width:auto}

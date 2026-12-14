@@ -441,6 +441,29 @@ async function pointsApi(req, env, path, u, ctx) {
     } catch { return json({ error: 'engine_off' }, 503); }
   }
   // 집 컴퓨터 전원 (보호자만): 켜고 끄는 시간, 오늘만 끄지 않기, 지금 끄기, 깨우기 시험
+  // 종이 과제 (엔진 v3.26): 목록·새 과제·과제 보기·사진 올리기. 채점이 끝난 과제는 +2P (과제마다 한 번)
+  if (path.startsWith('/api/parent/paper')) {
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    const sub = path.slice('/api/parent/paper'.length);
+    let ep = null, init = {};
+    const pm = sub.match(/^\/(inwoo|ain)(\/new)?$/), tm = sub.match(/^\/task\/(P-\d{4}-[A-Z])(\/photo)?$/);
+    if (pm && m === 'GET' && !pm[2]) ep = '/api/v1/paper/' + ENGINE_PROFILE[pm[1]];
+    else if (pm && m === 'POST' && pm[2]) { ep = '/api/v1/paper/' + ENGINE_PROFILE[pm[1]] + '/new'; init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(await body(req)) }; }
+    else if (tm && m === 'GET' && !tm[2]) ep = '/api/v1/paper/task/' + tm[1];
+    else if (tm && m === 'POST' && tm[2]) { ep = '/api/v1/paper/task/' + tm[1] + '/photo'; init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(await body(req)) }; }
+    if (!ep) return json({ error: 'not_found' }, 404);
+    try {
+      const r = await engineFetch(env, ep, init, { timeoutMs: 30000 });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: 'engine_refused', detail: d.detail }, r.status === 404 ? 404 : 422);
+      if (pm && m === 'GET') {
+        const uid = pm[1];
+        for (const t of d.tasks || []) if (t.status === 'graded')
+          await env.DB.prepare("INSERT OR IGNORE INTO points_ledger (user_id, amount_x2, kind, source, reason, ref) VALUES (?, 4, 'parent', 'wooahmj', '종이 과제 완료', ?)").bind(uid, 'paper:' + t.task_id).run();
+      }
+      return json({ ok: true, ...d });
+    } catch { return json({ error: 'engine_off' }, 503); }
+  }
   if (path.startsWith('/api/parent/power')) {
     if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
     const sub = path.slice('/api/parent/power'.length) || '/status';

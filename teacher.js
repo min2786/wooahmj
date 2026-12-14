@@ -231,6 +231,50 @@
   const BOOKNM = { kor: '국어', math: '수학', hangul: '한글', creative: '창의력', 'e-math': '맞춤 수학', 'e-kor': '맞춤 국어', 'e-eng': '영어 놀이', 'e-dict': '받아쓰기', 'e-life': '생활 수학', 'e-wise': '슬기로운 생활', 'e-story': '이야기 듣기' };
   const TOPIC = { addition: '덧셈', subtraction: '뺄셈', multiplication: '곱셈구구' };
   let rep = null, repSeq = 0;
+  // ── 📝 종이 과제 (엔진이 필요할 때 내는 A4 한 장) ──
+  const PST = { new: ['새 과제', 'new'], submitted: ['채점 기다리는 중', 'wait'], graded: ['채점 완료 +2P', 'done'] };
+  async function loadPaper(who) {
+    const box = $('paperBox'); if (!box) return;
+    const r = await Auth.call('/api/parent/paper/' + who);
+    if (r.status === 401) return Auth.expired();
+    if (r.error) { box.innerHTML = ''; return; }
+    const T = r.tasks || [], cur = T.find(t => t.status !== 'graded');
+    const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+    box.innerHTML = `<section class="card ysum ppr" style="margin-top:14px"><h3>📝 종이 과제 <small class="logsub">손으로 쓴 걸 확인해야 할 때만 · 한 주 최대 1장</small></h3>
+      ${cur ? `<div class="pcur"><div class="pt"><b>${esc(cur.title)}</b> <span class="pchip ${PST[cur.status][1]}">${PST[cur.status][0]}</span> <small>${esc(cur.task_id)}</small></div>
+        <p class="pwhy"><b>왜 내나요?</b> ${esc(cur.reason)}</p>
+        <div class="pbtns"><a class="savebtn" href="/paper?id=${encodeURIComponent(cur.task_id)}" target="_blank" rel="noopener">🖨️ 인쇄 / PDF</a>
+        <label class="savebtn alt pup" id="pUpBtn">📷 사진 올리기<input type="file" id="pFile" accept="image/*" multiple hidden></label></div>
+        <div class="pdrop" id="pDrop">${cur.photos ? `✅ 사진 ${cur.photos}장 올렸어요. 채팅에서 Claude에게 <b>"과제 확인"</b>이라고 말하면 채점해서 넣어요.` : '사진을 여기에 끌어다 놓아도 돼요 · 종이만 찍어 주세요 (얼굴 X)'}</div></div>`
+      : `<p class="tnone">지금 낼 종이 과제가 없어요. 엔진이 필요하다고 볼 때 여기에 떠요.</p>`}
+      <div class="pnew"><select id="pKind">${Object.entries(r.kinds || {}).filter(([k]) => who === 'ain' ? k === 'hwrite' : k !== 'hwrite').map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select><button class="savebtn alt sm" id="pNew">직접 과제 내기</button></div>
+      ${T.filter(t => t.status === 'graded').slice(0, 4).map(t => `<div class="ysub"><b>${esc(t.title)}</b> <small>${esc(t.task_id)}</small>
+        <div class="chips"><span class="chip">화면 ${pct(t.result?.screen_accuracy)}</span><span class="chip w">종이 ${pct(t.result?.paper_accuracy)}</span>${(t.result?.items || []).filter(x => !x.correct && x.note).map(x => `<span class="chip w">${x.n}번 ${esc(x.note)}</span>`).join('')}</div>${t.result?.summary ? `<p class="tnone">${esc(t.result.summary)}</p>` : ''}</div>`).join('')}</section>`;
+    const up = async files => {
+      const id = cur && cur.task_id; if (!id) return;
+      for (const f of [...files].slice(0, 6)) {
+        $('pDrop').textContent = '올리는 중…';
+        const url = await shrink(f);
+        const x = await Auth.call('/api/parent/paper/task/' + id + '/photo', { method: 'POST', body: { data_url: url } });
+        if (x.error) { toast('사진을 올리지 못했어요 ' + (x.detail || '')); break; }
+      }
+      loadPaper(who);
+    };
+    if (cur) {
+      $('pFile').onchange = e => up(e.target.files);
+      const d = $('pDrop');
+      d.ondragover = e => { e.preventDefault(); d.classList.add('on'); }; d.ondragleave = () => d.classList.remove('on');
+      d.ondrop = e => { e.preventDefault(); d.classList.remove('on'); up(e.dataTransfer.files); };
+    }
+    $('pNew').onclick = async () => { const x = await Auth.call('/api/parent/paper/' + who + '/new', { method: 'POST', body: { kind: $('pKind').value } }); if (x.error) toast('만들지 못했어요'); loadPaper(who); };
+  }
+  function shrink(file) {   // 큰 사진은 긴 쪽 2000px JPEG로 줄여서 올림
+    return new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
+      img.onload = () => { const k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.85)); };
+      img.onerror = rej; img.src = u; });
+  }
   async function loadReport() {
     const my = ++repSeq; if (view === 'fx') return loadEffect(my);
     $('report').innerHTML = viewBar() + '<p class="tload">기록을 불러오는 중…</p>'; bindView();
@@ -303,8 +347,8 @@
     const noticeCard = !NT ? '' : `<section class="card ysum" style="margin-top:14px"><h3>📒 학교 알림장 <small class="logsub">최근 7일 · 엔진이 읽고 반영한 것</small></h3>${NT.length ? NT.map(n => `<div class="ysub"><b>${md(n.date)}</b>
       <div class="chips">${n.early_dismissal.map(e => `<span class="chip">🏠 ${md(e.date)} ${e.time} 하교</span>`).join('')}${n.topics.map(t => `<span class="chip">📝 ${esc(t.label)} → 코스 도전 칸</span>`).join('')}${n.dict_level ? `<span class="chip">✏️ 받아쓰기 ${n.dict_level}급</span>` : ''}${!n.early_dismissal.length && !n.topics.length && !n.dict_level ? '<span class="chip w">반영할 것 없음</span>' : ''}</div>
       <details class="nraw"><summary>원문 보기</summary><pre>${esc(n.text)}</pre></details></div>`).join('') : '<p class="tnone">최근 7일 알림장이 없어요</p>'}</section>`;
-    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${schoolCard}${noticeCard}${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
-    bindView(); if (kid === 'inwoo') loadTextbook();
+    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${schoolCard}${noticeCard}<div id="paperBox"></div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    bindView(); if (kid === 'inwoo') loadTextbook(); loadPaper(kid);
     async function loadTextbook() {
       const box = $('tbCard'); if (!box) return;
       const r = await Auth.call('/api/parent/textbook');

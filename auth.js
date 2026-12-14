@@ -1,3 +1,10 @@
+// ── 태블릿·휴대폰: 두 손가락 확대 막기(아이패드 사파리는 viewport 설정을 무시함) · 눌림 효과가 아이패드에서도 보이게 ──
+(() => {
+  const stop = e => e.preventDefault();
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, stop, { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchstart', () => {}, { passive: true });   // iOS 에서 :active 가 동작하도록
+})();
 // 로그인·비밀번호 설정·포인트 표시 (홈·공부하기·보호자 페이지 공용)
 (() => {
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="#ff9f1c" stroke="#c96a00" stroke-width="1.4" stroke-linejoin="round"/></svg>';
@@ -27,11 +34,13 @@
   const tok = { get() { try { return localStorage.getItem(TK); } catch (e) { return null; } }, set(v) { try { v ? localStorage.setItem(TK, v) : localStorage.removeItem(TK); } catch (e) {} } };
   async function call(path, opt = {}) {
     const h = { 'content-type': 'application/json' }; const t = tok.get(); if (t) h.authorization = 'Bearer ' + t;
+    // 응답이 오래 안 오면(집 컴퓨터가 바쁨) 20초 뒤 포기 → 화면이 멈추지 않고 '다시 눌러 주세요'
+    const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), opt.timeout || 20000);
     try {
-      const r = await fetch(path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined });
+      const r = await fetch(path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, signal: ctrl.signal });
       let d = {}; try { d = await r.json(); } catch (e) {}
       return Object.assign({ status: r.status }, d);
-    } catch (e) { return { status: 0, error: 'network' }; }
+    } catch (e) { return { status: 0, error: 'network' }; } finally { clearTimeout(tm); }
   }
   let user = null, pick = null, buf = '', busy = false, ready = false, points = null;
   const $ = id => document.getElementById(id);

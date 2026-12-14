@@ -234,12 +234,15 @@
     // 잘못 누름 막기: 문제가 뜨고 0.5초 안의 터치는 받지 않음 (앞 문제에서 두 번 누른 손가락)
     if (val === undefined && performance.now() - (q.shownAt || 0) < 500) return;
     const it = q.qs[q.idx], pickv = val !== undefined ? val : it.open ? '' : it.choices[+btn.dataset.i];
+    const q0 = q, idx0 = q.idx;
     let right, r = {};
     if (q.mode) {
       q.busy = true; btn.classList.add('wait');
+      $('qChoices').classList.add('busy');
       r = it.warm ? await Auth.call('/api/engine/math/warm', { method: 'POST', body: { set: q.set, i: it.warmI, answer: pickv } })
         : await Auth.call(`/api/engine/${q.mode}/answer`, { method: 'POST', body: q.mode === 'math' ? { set: q.set, id: it.id, answer: pickv, hint_used: !!q.hinted[q.idx] } : { set: q.set, idx: q.idx, answer: pickv } });
-      q.busy = false; btn.classList.remove('wait');
+      q0.busy = false; btn.classList.remove('wait'); $('qChoices').classList.remove('busy');
+      if (q !== q0 || q.idx !== idx0) return;          // 그사이 다른 문제로 넘어갔거나 나갔으면 이 답은 버림
       if (r.status === 401) return Auth.expired();
       if (r.status === 503) { window.WooahEngineDown(); return; }
       if (r.error) { $('qHelp').textContent = '잠깐 문제가 생겼어요. 다시 눌러 주세요'; return; }
@@ -291,6 +294,7 @@
     }
   }
   $('qNext').onclick = () => {
+    if (!q || q.busy) return;                           // 답을 확인하는 중에는 넘어가지 않음 (연타로 멈춤 방지)
     if (q.ladOffer) return startLadder();
     if (q.results[q.idx] === null) { $('qHelp').innerText = q.qs[q.idx].hint; return; }
     if (q.idx === q.qs.length - 1) return q.mode ? engineFinish() : finish();
@@ -314,6 +318,7 @@
   });
 
   async function finish() {
+    if (q.finishing) return; q.finishing = true;
     const correct = q.results.filter(r => r === true).length;
     const seconds = Math.round(q.elapsed + (Date.now() - q.t0) / 1000);
     const wrong = q.qs.filter((_, i) => q.results[i] !== true).map(x => x.prompt + ' → ' + x.answer);
@@ -865,7 +870,8 @@
     else {
       q.busy = true; btn.classList.add('wait');
       const r = await Auth.call('/api/engine/math/ladder/answer', { method: 'POST', body: { set: q.set, i: L.i, answer: v } });
-      q.busy = false; btn.classList.remove('wait');
+      q0.busy = false; btn.classList.remove('wait'); $('qChoices').classList.remove('busy');
+      if (q !== q0 || q.idx !== idx0) return;          // 그사이 다른 문제로 넘어갔거나 나갔으면 이 답은 버림
       if (r.status === 401) return Auth.expired();
       if (r.error) { $('qHelp').textContent = '잠깐 문제가 생겼어요. 다시 눌러 주세요'; return; }
       ok = r.is_correct; done = r.done; ans = r.answer;
@@ -996,6 +1002,7 @@
     $('exGo').onclick = () => { $('exBg').classList.remove('open'); stopVoice(); then(); };
   }
   async function engineFinish() {
+    if (q.finishing) return; q.finishing = true;        // '결과 보기' 연타 방지
     const seconds = Math.round(q.elapsed + (Date.now() - q.t0) / 1000), done = q;
     $('dTitle').innerHTML = `${esc(done.title.split(' · ')[1] || '')} <em>완료!</em>`;
     $('dStars').textContent = '…'; $('dGain').textContent = '…'; $('dMsg').textContent = '기록을 저장하고 있어요'; $('dEarn').hidden = true; $('dLevel').hidden = true;

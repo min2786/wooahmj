@@ -85,3 +85,9 @@ img{-webkit-user-drag:none;-webkit-touch-callout:none}
 }
 .netbar{position:fixed;left:0;right:0;top:0;z-index:90;background:#56280f;color:#fff;font:15px Jua;text-align:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
 .netbar[hidden]{display:none}
+
+/* ── 모든 버튼: 눌렀다는 느낌 (살짝 들어가고 어두워짐) · transform 대신 scale 속성이라 기존 위치 이동과 안 겹침 ── */
+button,.choice,.btn,a.cta,.unit,.subj,.kt,.mtile,.ttab,.book,.task,.ntab,.chip,.ptchip,.cslot .cgo,.dictgo,.dgo,[role=button]{transition:scale .08s ease,filter .08s ease,box-shadow .08s ease}
+button:not(:disabled):active,.choice:not(:disabled):active,.btn:active,a.cta:active,.unit:active,.subj:active,.kt:active,.mtile:active,.ttab:active,.book:active,.task:active,.ntab:active,.ptchip:active,[role=button]:active{scale:.95;filter:brightness(.93)}
+/* 답을 확인하는 동안 다른 보기는 눌리지 않음 (연타 방지) */
+#qChoices.busy .choice{pointer-events:none}

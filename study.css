@@ -437,3 +437,15 @@ button.wmodel{cursor:pointer;background:#eef6ff;border-color:#bcd6f5}
 
 /* 짚으며 세는 그림: 눌러도 소리 없음 (🔊 버튼으로만 듣기) */
 .qpic.quiet{cursor:default}.qpic.quiet::after{display:none}.qpic.quiet.talk{animation:none}
+/* 중간 너비(태블릿 가로·작은 창): 높이를 내용에 맞추고, 좁으면 삽화는 빼서 글·도장 칸이 잘리지 않게 */
+@media(max-width:1100px) and (min-width:761px){
+  .shero{height:auto;min-height:210px;display:flex;align-items:center;padding:22px 0}
+  .shero .tx{position:relative;left:auto;top:auto;width:46%;padding-left:4%;flex:0 0 auto}
+  .shero .chips{gap:8px}.shero .chip{height:38px;padding:0 12px 0 10px}.shero .chip .lb{font-size:14px}.shero .chip i{font-size:17px}
+  .week{top:50%;bottom:auto;transform:translateY(-50%);width:28%}
+}
+@media(max-width:960px) and (min-width:761px){
+  .shero .art{display:none}
+  .shero .tx{width:58%}
+  .week{width:34%}
+}

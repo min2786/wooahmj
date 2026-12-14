@@ -371,6 +371,7 @@ async function pointsApi(req, env, path, u, ctx) {
     let school = null;   // v3.23.0 학사일정: 지금 학기·방학, 학년 마무리 정리
     if (ENGINE_PROFILE[uid] && engineConfigured(env)) {
       try { const r = await engineFetch(env, '/api/v1/school/' + ENGINE_PROFILE[uid], {}, { timeoutMs: 6000 }); if (r.ok) { const d = await r.json(); if (d.calendar) school = { today: d.today, year_summary: d.year_summary, periods: d.calendar.periods, year_end: d.calendar.year_end }; } } catch {}
+      try { const r = await engineFetch(env, '/api/v1/school-units/' + ENGINE_PROFILE[uid] + '/today', {}, { timeoutMs: 6000 }); if (r.ok && school) school.units = await r.json(); } catch {}
     }
     let notices = null;   // v3.24.0 학교 알림장에서 엔진이 뽑은 것 (원문은 보호자 화면에만)
     if (uid === 'inwoo' && engineConfigured(env)) {
@@ -561,7 +562,14 @@ async function buildCourse(env, u, n) {
     try { const { ok, d } = await engineJson(env, u.id, '/api/v1/notices/focus/' + ENGINE_PROFILE[u.id], undefined, 4000); if (ok) nt = (d.topics || [])[0] || null; } catch {}
     const ntSlot = !nt ? null : nt.kind === 'play' ? playSlot(...nt.key.split('.'), 'ch', '알림장 숙제 연습')
       : nt.kind === 'kor' && KOR_TOPICS.some(t => t[0] === nt.key) ? korSlot(nt.key, 'ch', '알림장 숙제 연습') : null;
-    let ch = ntSlot ? ntSlot : wrap ? korSlot(korLeast()[0], 'ch', '1학년 마무리 점검')
+    // v3.25.0 학교 단원표: 방학 복습 · 마무리 점검 · 다음 학년 미리 보기 · 학기 중 학교 진도 (알림장 숙제가 먼저)
+    let su = null;
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/school-units/' + ENGINE_PROFILE[u.id] + '/today', undefined, 4000); if (ok && d.today) su = d.today; } catch {}
+    const suLabel = su && `${su.label} · ${su.unit_no ? su.unit_no + '단원 ' : ''}${su.unit || su.title}`;
+    const suSlot = !su || su.mode === 'school' || su.target.kind === 'math' ? null
+      : su.target.kind === 'play' ? playSlot(...su.target.key.split('.'), 'ch', suLabel)
+      : su.target.kind === 'kor' && KOR_TOPICS.some(t => t[0] === su.target.key) ? korSlot(su.target.key, 'ch', suLabel) : null;
+    let ch = ntSlot ? ntSlot : suSlot ? suSlot : wrap ? korSlot(korLeast()[0], 'ch', '1학년 마무리 점검')
       : kw ? korSlot(kw, 'ch', vac ? '방학 보충 · 어려웠던 주제' : '지난번에 어려웠던 주제') : ew ? engSlot(ew, 'ch', '지난번에 어려웠던 것')
       : lw ? playSlot('life', lw, 'ch', '지난번에 어려웠던 것') : ww ? playSlot('wise', ww, 'ch', '지난번에 어려웠던 것') : null;
     if (!ch) {
@@ -582,8 +590,9 @@ async function buildCourse(env, u, n) {
     const mw = vac ? recOf(sum, 'math', 'weak') : null;
     if (mw && topics.includes(mw)) topic = mw;
     const ntMath = nt && nt.kind === 'math' && topics.includes(nt.key);
-    if (ntMath) topic = nt.key;
-    const mlabel = ntMath ? '알림장 숙제 연습' : vac ? (mw ? '방학 보충' : '방학 복습') : wrap ? '1학년 마무리 점검' : pre ? '2학년 미리 보기' : '새로 배우기';
+    const suMath = !ntMath && su && su.target.kind === 'math' && topics.includes(su.target.key);
+    if (ntMath) topic = nt.key; else if (suMath) topic = su.target.key;
+    const mlabel = ntMath ? '알림장 숙제 연습' : suMath ? suLabel : vac ? (mw ? '방학 보충' : '방학 복습') : wrap ? '1학년 마무리 점검' : pre ? '2학년 미리 보기' : '새로 배우기';
     slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: mlabel, sub: '10문제' });
     // 3) 매일 영어: 학원 교재가 들어와 있으면 교재 진도(복습 + 다음 시간 미리 보기), 아니면 복습할 단원 (도전 칸과 겹치지 않게)
     const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);

@@ -186,7 +186,8 @@ async function ttsForChild(req, env, ctx, u) {
   if (!r.ok) return json({ error: r.status === 503 ? (voice === 'en' ? 'en_off' : 'tts_off') : 'engine_error', status: r.status }, 503);
   const audio = await r.arrayBuffer();
   const res = new Response(audio, { headers: { 'content-type': r.headers.get('content-type') || 'audio/mpeg', 'cache-control': 'public, max-age=2592000' } });
-  ctx.waitUntil(cache.put(key, res.clone()));
+  // 영어는 새 목소리(Kokoro, WAV)만 오래 저장 — 집 컴퓨터가 준비 중일 때 나오는 예전 목소리(MP3)는 저장하지 않음
+  if (voice !== 'en' || (r.headers.get('content-type') || '').includes('wav')) ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
 

@@ -166,7 +166,7 @@
     const pic = $('qPic'); pic.hidden = !it.pic && !it.img && !it.picHtml;
     if (it.picHtml) pic.innerHTML = it.picHtml;
     else if (it.img) pic.innerHTML = `<img class="qimg" src="${esc(it.img)}" alt="">${it.pic ? `<span class="qtxt">${esc(it.pic)}</span>` : ''}`; else pic.textContent = it.pic;
-    pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '');
+    pic.className = 'qpic ' + it.picKind + (it.picKind === 'emoji' && [...it.pic].length > 9 ? ' long' : '') + (it.quiet ? ' quiet' : '');
     pic.style.fontSize = ''; if (!it.picHtml) fitPic(pic);
     $('qChoices').className = 'choices' + (it.choices.length && it.choices.every(c => !/[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c)) ? ' emo' : '') + (it.choices.some(c => [...String(c)].length > (it.picKind === 'vishtml' ? 4 : 5)) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
@@ -298,8 +298,8 @@
   };
   $('qHint').onclick = () => { if (q.mode) { q.hinted[q.idx] = true; sigTap('hint'); } $('qHelp').innerText = q.qs[q.idx].hint; say(q.qs[q.idx].hint); };
   $('qSay').onclick = () => { sigTap('replays'); say(q.qs[q.idx].say); };
-  // 문제 그림(색 사각형) 전체를 눌러도 문제를 읽어 줌
-  const sayQ = () => { if (!q) return; sigTap('replays'); say(q.qs[q.idx].say, q.qs[q.idx].lang); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
+  // 문제 그림(색 사각형) 전체를 눌러도 문제를 읽어 줌 · 손·펜으로 짚으며 세는 그림(수 세기·표·길이·돈·수 배열)은 소리 없음
+  const sayQ = () => { if (!q || q.qs[q.idx].quiet) return; sigTap('replays'); say(q.qs[q.idx].say, q.qs[q.idx].lang); const p = $('qPic'); p.classList.remove('talk'); void p.offsetWidth; p.classList.add('talk'); };
   $('qPic').onclick = sayQ;
   $('qPic').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sayQ(); } };
   $('qBack').onclick = () => quizBusy() ? askLeave('지금 그만하면 이 문제는 처음부터 다시 풀어야 해요.', () => closeQuiz(false)) : closeQuiz(false);
@@ -498,7 +498,7 @@
     const r = await engStart('/api/engine/play/start', { subject: subj, unit }, btn); if (!r) return;
     const name = { life: '생활 수학', wise: '슬기로운 생활', story: '이야기 듣기', read: '한글 읽기', num: '수 놀이' }[subj];
     engQuiz('play', r.set, subj === 'story' ? name : `${name} · ${r.title}`, r.items.map(x => ({ helpText: subj === 'story' ? '그림을 누르면 이야기를 들려줘요 🔊' : null,
-      prompt: x.prompt, picHtml: visualHtml(x.visual), picKind: 'vishtml', choices: x.choices, say: x.speak, teach: x.teach, support: x.support, noCsay: !!x.no_choice_tts,
+      prompt: x.prompt, picHtml: visualHtml(x.visual), picKind: 'vishtml', quiet: QUIET_VIS.has(x.visual?.kind), choices: x.choices, say: x.speak, teach: x.teach, support: x.support, noCsay: !!x.no_choice_tts,
       hint: x.teach?.text_ko || (subj === 'story' ? '🔊를 눌러 이야기를 다시 들어 봐요' : '천천히 다시 보고 골라 봐요') })), { subject: subj, unit });
   }
 
@@ -903,6 +903,7 @@
       say: [x.passage, x.prompt].filter(Boolean).join(' '), hint: x.open ? '생각한 것을 소리 내어 말해 봐요' : '글을 다시 천천히 읽어 볼까요? 🔊를 눌러 들어 봐도 좋아요' })));
   }
   // ── v3.27.0 실력 확인 · 다시 도전 ──
+  const QUIET_VIS = new Set(['count', 'chart', 'length', 'money', 'seq', 'split', 'clock']);
   const diagItem = x => ({ prompt: '계산해 보세요', pic: x.prompt, picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 생각해 봐요. 몰라도 괜찮아요' });
   async function startDiag(btn) {
     const r = await engStart('/api/engine/diag/start', {}, btn); if (!r) return;

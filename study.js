@@ -183,7 +183,7 @@
       $('qHelp').innerHTML = `<span class="teach"><b>먼저 알아봐요</b>${it.teach.show ? `<i class="tshow">${esc(it.teach.show)}</i>` : ''}${esc(it.teach.text_ko)}<button class="tsay" id="tSay">🔊 들어 보기</button></span>`;
       $('tSay').onclick = () => { sigTap('teach'); say(it.teach.speak, 'en'); };
     } else if (it.prereq) $('qHelp').innerHTML = `한 걸음 쉬운 것부터 해 봐요!<br><small>${esc(it.prereq)}를 위한 연습이에요</small>`;
-    else if (it.type === 'order') $('qHelp').innerHTML = '🔊를 눌러 문장을 듣고, 낱말 카드를 차례로 눌러요<br><b>낱말과 낱말 사이는 한 칸 띄어요!</b>';
+    else if (it.type === 'order') $('qHelp').innerHTML = it.pic && it.pic !== '🔊 눌러서 들어요' ? '위에 <b>붙어 있는 문장</b>을 앞에서부터 읽으며, 낱말 카드를 차례로 눌러요<br>🔊로 들어도 돼요' : '🔊를 눌러 문장을 듣고, 낱말 카드를 차례로 눌러요<br><b>낱말과 낱말 사이는 한 칸 띄어요!</b>';
     if (it.type === 'order') renderOrder(it);
     q.tried = []; sigStart();
     stopVoice(); dots(); score();   // 자동 재생 안 함: 🔊나 문제 칸을 눌러야 읽어 줌

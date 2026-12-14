@@ -198,7 +198,9 @@ async function pointRules(env) {
   const r = Object.fromEntries(results.map(x => [x.key, x.value]));
   return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2, free_min: r.free_min ?? 10,
     course_on: r.course_on ?? 1, course_slots: r.course_slots ?? 3, course_bonus_x2: r.course_bonus_x2 ?? 4, challenge_x2: r.challenge_x2 ?? 1,
-    free_cap_x2: r.free_cap_x2 ?? 6, fast_block: r.fast_block ?? 1, game_lock_inwoo: r.game_lock_inwoo ?? 0, game_lock_ain: r.game_lock_ain ?? 0 };
+    free_cap_x2: r.free_cap_x2 ?? 6, fast_block: r.fast_block ?? 1, game_lock_inwoo: r.game_lock_inwoo ?? 0, game_lock_ain: r.game_lock_ain ?? 0,
+    game_limit_inwoo: r.game_limit_inwoo ?? 0, game_limit_ain: r.game_limit_ain ?? 0, game_wd: r.game_wd ?? 5, game_we: r.game_we ?? 8, game_course_bonus: r.game_course_bonus ?? 2,
+    game_study_min: r.game_study_min ?? 15, game_study_max: r.game_study_max ?? 4, game_week_bonus: r.game_week_bonus ?? 3, game_max: r.game_max ?? 14 };
 }
 async function pointSummary(env, uid) {
   const row = await env.DB.prepare(`SELECT
@@ -477,7 +479,8 @@ async function pointsApi(req, env, path, u, ctx) {
     return r.meta.changes ? json({ ok: true }) : json({ error: 'not_found' }, 404);
   }
   if (path === '/api/parent/rules' && m === 'PUT') {
-    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20, free_min: 60, course_on: 1, course_slots: 4, course_bonus_x2: 40, challenge_x2: 20, free_cap_x2: 200, fast_block: 1, game_lock_inwoo: 1, game_lock_ain: 1 }, low = { free_min: 5, course_slots: 2 }, stmts = [];
+    const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20, free_min: 60, course_on: 1, course_slots: 4, course_bonus_x2: 40, challenge_x2: 20, free_cap_x2: 200, fast_block: 1, game_lock_inwoo: 1, game_lock_ain: 1,
+      game_limit_inwoo: 1, game_limit_ain: 1, game_wd: 20, game_we: 20, game_course_bonus: 10, game_study_min: 60, game_study_max: 10, game_week_bonus: 10, game_max: 30 }, low = { free_min: 5, course_slots: 2, game_study_min: 5, game_max: 1 }, stmts = [];
     for (const [k, max] of Object.entries(lim)) {
       if (b[k] === undefined) continue;
       const v = Number(b[k]);

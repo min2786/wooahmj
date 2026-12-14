@@ -43,7 +43,9 @@
     $('rUnit').value = R.unit_x2 / 2; $('rCap').value = R.daily_cap_x2 / 2; $('rGame').value = R.game_x2 / 2; $('rFree').value = R.free_min ?? 10;
     $('cOn').checked = !!R.course_on; $('cSlots').value = R.course_slots; $('cBonus').value = R.course_bonus_x2 / 2; $('cChal').value = R.challenge_x2 / 2;
     $('cFree').value = R.free_cap_x2 / 2; $('cFast').checked = !!R.fast_block;
-    $('gLockI').checked = !!R.game_lock_inwoo; $('gLockA').checked = !!R.game_lock_ain; syncChk();
+    $('gLockI').checked = !!R.game_lock_inwoo; $('gLockA').checked = !!R.game_lock_ain;
+    $('gLimI').checked = !!R.game_limit_inwoo; $('gLimA').checked = !!R.game_limit_ain; $('gWd').value = R.game_wd; $('gWe').value = R.game_we; $('gCb').value = R.game_course_bonus;
+    $('gSm').value = R.game_study_min; $('gSx').value = R.game_study_max; $('gWb').value = R.game_week_bonus; $('gMax').value = R.game_max; syncChk();
     $('logBody').innerHTML = data.log.map(l => {
       const src = l.kind === 'parent' ? 'parent' : l.source, label = l.kind === 'parent' ? '보호자' : SRC[l.source] || l.source;
       return `<tr><td>${when(l.created_at)}</td><td>${esc(l.name)}</td><td>${esc(l.reason || '')}</td><td><span class="src ${src}">${label}</span></td>
@@ -61,8 +63,8 @@
     load();
   }
 
-  function syncChk() { for (const k of ['cOn', 'cFast', 'gLockI', 'gLockA']) $(k + 'Tx').textContent = $(k).checked ? '켜짐' : '꺼짐'; }
-  $('cOn').onchange = $('cFast').onchange = $('gLockI').onchange = $('gLockA').onchange = syncChk;
+  function syncChk() { for (const k of ['cOn', 'cFast', 'gLockI', 'gLockA', 'gLimI', 'gLimA']) $(k + 'Tx').textContent = $(k).checked ? '켜짐' : '꺼짐'; }
+  $('cOn').onchange = $('cFast').onchange = $('gLockI').onchange = $('gLockA').onchange = $('gLimI').onchange = $('gLimA').onchange = syncChk;
   $('rSave').onclick = async () => {
     const half = v => Math.round(parseFloat(v) * 2), m = $('rMsg');
     const body = { unit_x2: half($('rUnit').value), daily_cap_x2: half($('rCap').value), game_x2: half($('rGame').value),
@@ -74,7 +76,10 @@
     const cs = Number($('cSlots').value);
     if (!Number.isInteger(cs) || cs < 2 || cs > 4) { m.className = 'msg'; m.textContent = '코스 칸 수는 2~4칸으로 넣어 주세요'; return; }
     Object.assign(body, { course_slots: cs, course_on: $('cOn').checked ? 1 : 0, fast_block: $('cFast').checked ? 1 : 0,
-      game_lock_inwoo: $('gLockI').checked ? 1 : 0, game_lock_ain: $('gLockA').checked ? 1 : 0 });
+      game_lock_inwoo: $('gLockI').checked ? 1 : 0, game_lock_ain: $('gLockA').checked ? 1 : 0,
+      game_limit_inwoo: $('gLimI').checked ? 1 : 0, game_limit_ain: $('gLimA').checked ? 1 : 0 });
+    const gi = { game_wd: 'gWd', game_we: 'gWe', game_course_bonus: 'gCb', game_study_min: 'gSm', game_study_max: 'gSx', game_week_bonus: 'gWb', game_max: 'gMax' };
+    for (const [k, id] of Object.entries(gi)) { const v = Number($(id).value); if (!Number.isInteger(v)) { m.className = 'msg'; m.textContent = '게임 판수는 정수로 넣어 주세요'; return; } body[k] = v; }
     const r = await Auth.call('/api/parent/rules', { method: 'PUT', body });
     if (r.status === 401) return Auth.expired();
     m.className = r.ok ? 'msg ok' : 'msg'; m.textContent = r.ok ? '규칙을 저장했어요. 게임장에도 바로 적용돼요' : '저장하지 못했어요 (범위를 확인해 주세요)';

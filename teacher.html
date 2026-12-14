@@ -24,6 +24,15 @@
 <label class="rule"><small>너무 빠른 풀이는 포인트 없음 (한 문제 평균 2초보다 빠르면)</small><div><input id="cFast" type="checkbox" class="rchk"><span id="cFastTx">켜짐</span></div></label>
 <label class="rule"><small>🎮 인우: 오늘의 코스를 다 마쳐야 게임장 이용</small><div><input id="gLockI" type="checkbox" class="rchk"><span id="gLockITx">켜짐</span></div></label>
 <label class="rule"><small>🎮 아인: 오늘의 코스를 다 마쳐야 게임장 이용</small><div><input id="gLockA" type="checkbox" class="rchk"><span id="gLockATx">꺼짐</span></div></label></div>
+<h4 class="th4 rsub">🎮 하루 게임 판수 <b class="nb">새로</b></h4>
+<div class="rules"><label class="rule"><small>인우: 하루 게임 판수 제한</small><div><input id="gLimI" type="checkbox" class="rchk"><span id="gLimITx">꺼짐</span></div></label>
+<label class="rule"><small>아인: 하루 게임 판수 제한</small><div><input id="gLimA" type="checkbox" class="rchk"><span id="gLimATx">꺼짐</span></div></label>
+<label class="rule"><small>기본 판수 · 평일</small><div><input id="gWd" type="number" min="0" max="20" step="1"><span>판</span></div></label>
+<label class="rule"><small>기본 판수 · 주말</small><div><input id="gWe" type="number" min="0" max="20" step="1"><span>판</span></div></label>
+<label class="rule"><small>오늘의 코스를 다 하면</small><div><input id="gCb" type="number" min="0" max="10" step="1"><span>판 더</span></div></label>
+<label class="rule"><small>공부 시간 (코스·자유 공부 모두)</small><div><input id="gSm" type="number" min="5" max="60" step="5"><span>분마다 1판, 최대</span><input id="gSx" type="number" min="0" max="10" step="1"><span>판</span></div></label>
+<label class="rule"><small>주간 완주 보너스 (월~금 코스를 모두 마치면 토·일에)</small><div><input id="gWb" type="number" min="0" max="10" step="1"><span>판 더</span></div></label>
+<label class="rule"><small>하루 최대 (보너스를 모두 더해도)</small><div><input id="gMax" type="number" min="1" max="30" step="1"><span>판</span></div></label></div>
 <div class="rulebar"><p class="lockn">보호자가 직접 준 포인트는 하루 한도에 포함되지 않아요.</p><button class="savebtn rsave" id="rSave">규칙 저장</button></div><div class="msg" id="rMsg"></div></section>
 <section class="card"><h3>📒 포인트 기록 <small class="logsub">최근 80개</small></h3><div class="logwrap"><table class="log"><thead><tr><th>언제</th><th>누가</th><th>내용</th><th>어디서</th><th class="r">변동</th><th class="r">잔액</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
 </div>

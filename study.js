@@ -778,7 +778,12 @@
     if (r.error) { alert(r.message || '문제를 만들지 못했어요. 잠시 뒤에 다시 해 봐요'); return null; }
     return r;
   }
-  const mathItem = x => x.format === 'word_problem'
+  // v3.28.0 덧셈과 뺄셈의 관계: □ 값 구하기 · 관계 보고 구하기
+  const mathItem = x => x.format === 'missing'
+    ? { id: x.id, format: x.format, prompt: '□에 알맞은 수를 골라요', pic: x.prompt, picKind: 'big', choices: x.choices, say: x.prompt.replace('□', '네모'), hint: '덧셈식은 뺄셈식으로, 뺄셈식은 덧셈식으로 바꿔 보면 □를 구할 수 있어요' }
+    : x.format === 'relation'
+    ? { id: x.id, format: x.format, prompt: '앞의 식을 보고 □를 구해요', pic: x.prompt.replace(' 이면 ', ' 이면\n'), picKind: 'story', choices: x.choices, say: x.prompt.replace('□', '네모'), hint: '앞의 식에 같은 세 수가 들어 있어요. 계산하지 않아도 찾을 수 있어요' }
+    : x.format === 'word_problem'
     ? { id: x.id, prompt: '문제를 읽고 답을 골라요', pic: x.prompt, picKind: 'story', choices: x.choices, say: x.prompt, hint: '문제에서 수를 찾아 식으로 써 볼까요?' }
     : { id: x.id, format: x.format, expr: x.prompt, prompt: '계산해 보세요', pic: x.prompt.replace(/\s*=\s*\?$/, ' = ?'), picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 다시 세어 볼까요?' };
   // ── 문제마다 고민 기록 (엔진·보호자만 봄 · 아이 화면에는 시간을 보여 주지 않음) ──

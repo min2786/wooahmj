@@ -377,7 +377,13 @@ async function pointsApi(req, env, path, u, ctx) {
     if (uid === 'inwoo' && engineConfigured(env)) {
       try { const r = await engineFetch(env, '/api/v1/notices/recent?days=7', {}, { timeoutMs: 6000 }); if (r.ok) notices = (await r.json()).notices; } catch {}
     }
-    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, advance, dict, school, notices, week: { ...att.results[0], points_x2: pts.results[0].x2 },
+    let diag = null, retry = null, speak = null;   // v3.27.0 실력 확인 · 다시 도전 · 영어 말하기
+    if (uid === 'inwoo' && engineConfigured(env)) {
+      const P = ENGINE_PROFILE[uid];
+      const get = async ep => { try { const r = await engineFetch(env, ep, {}, { timeoutMs: 6000 }); return r.ok ? await r.json() : null; } catch { return null; } };
+      [diag, retry, speak] = await Promise.all([get('/api/v1/diagnostic/' + P + '/report'), get('/api/v1/retry/' + P + '/report'), get('/api/v1/speech/' + P + '/report')]);
+    }
+    return json({ user: kid, today, monday, days: days.results, skills: skills ? skills.subjects : null, advance, dict, school, notices, diag, retry, speak, week: { ...att.results[0], points_x2: pts.results[0].x2 },
       recent: recent.results, kor: Object.values(korMap), eng: Object.values(engMap), math, ladder: MATH_LADDER_KO,
       nuri: nuri.results.map(r => ({ ...r, indicators: JSON.parse(r.indicators || '[]') })), books: prog.results });
   }
@@ -441,6 +447,12 @@ async function pointsApi(req, env, path, u, ctx) {
     } catch { return json({ error: 'engine_off' }, 503); }
   }
   // 집 컴퓨터 전원 (보호자만): 켜고 끄는 시간, 오늘만 끄지 않기, 지금 끄기, 깨우기 시험
+  // v3.27.0 실력 확인 요청 (다음 오늘의 코스 수학 칸이 실력 확인으로)
+  if (path === '/api/parent/diag/request' && m === 'POST') {
+    if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
+    try { const r = await engineFetch(env, '/api/v1/diagnostic/' + ENGINE_PROFILE.inwoo + '/request', { method: 'POST' }, { timeoutMs: 8000 });
+      return r.ok ? json({ ok: true }) : json({ error: 'engine_refused' }, 422); } catch { return json({ error: 'engine_off' }, 503); }
+  }
   // 종이 과제 (엔진 v3.26): 목록·새 과제·과제 보기·사진 올리기. 채점이 끝난 과제는 +2P (과제마다 한 번)
   if (path.startsWith('/api/parent/paper')) {
     if (!engineConfigured(env)) return json({ error: 'engine_off' }, 503);
@@ -616,7 +628,11 @@ async function buildCourse(env, u, n) {
     const suMath = !ntMath && su && su.target.kind === 'math' && topics.includes(su.target.key);
     if (ntMath) topic = nt.key; else if (suMath) topic = su.target.key;
     const mlabel = ntMath ? '알림장 숙제 연습' : suMath ? suLabel : vac ? (mw ? '방학 보충' : '방학 복습') : wrap ? '1학년 마무리 점검' : pre ? '2학년 미리 보기' : '새로 배우기';
-    slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: mlabel, sub: '10문제' });
+    // v3.27.0 실력 확인(진단평가)이 필요한 날: 계산 칸 대신 (방학 시작·학년말·처음·보호자 요청)
+    let dg = null;
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/diagnostic/' + ENGINE_PROFILE[u.id] + '/due', undefined, 4000); if (ok && d.due) dg = d; } catch {}
+    if (dg) slots.push({ kind: 'diag', key: 'math', title: '수학 · 실력 확인', icon: '🧭', tag: 'nw', label: '실력 확인', sub: '12문제 · 천천히 해도 돼요' });
+    else slots.push({ kind: 'math', key: topic, title: '수학 · ' + MATH_TOPICS[topic], icon: { addition: '+', subtraction: '−', multiplication: '×' }[topic], tag: 'nw', label: mlabel, sub: '10문제' });
     // 3) 매일 영어: 학원 교재가 들어와 있으면 교재 진도(복습 + 다음 시간 미리 보기), 아니면 복습할 단원 (도전 칸과 겹치지 않게)
     const ed = recOf(sum, 'en', 'due'), ef = most(plays.eng);
     const eu = [tb && 'gk001', ed, ef, 'colors', 'animals'].find(x => x && !(ch.kind === 'eng' && ch.key === x));
@@ -783,7 +799,9 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (u.id === 'ain') {
       const done = await env.DB.prepare('SELECT COUNT(*) AS n FROM nuri_log WHERE user_id = ? AND done_at >= ?').bind(u.id, KST_MIDNIGHT()).first();
       const sumA = await skillSummary(env, u.id);
-      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, eng: await engUnits(env, u.id, sumA), story: playUnits('story', sumA), read: playUnits('read', sumA), num: playUnits('num', sumA),
+      let speak = null;   // v3.27.0 영어 따라 말하기 (아인: 기록 없이 칭찬만)
+      try { const { ok, d } = await engineJson(env, u.id, '/api/v1/speech/' + pid + '/words', undefined, 5000); if (ok) speak = { status: d.status }; } catch {}
+      return json({ kind: 'nuri', today_done: done.n, nuri_x2: NURI_X2, speak, eng: await engUnits(env, u.id, sumA), story: playUnits('story', sumA), read: playUnits('read', sumA), num: playUnits('num', sumA),
         write: WRITE_UNITS.map(([unit, title, icon]) => ({ unit, title, icon })) });
     }
     let levels = {};
@@ -799,11 +817,14 @@ async function engineStudyApi(req, env, path, u, ctx) {
     const korDone = (await env.DB.prepare("SELECT meta FROM engine_sets WHERE user_id = ? AND kind = 'kor' AND finished_at IS NOT NULL ORDER BY created_at DESC LIMIT 60").bind(u.id).all()).results
       .map(r => JSON.parse(r.meta).standard_key);
     const sum = await skillSummary(env, u.id), ko = sum?.subjects?.ko, korRec = ko?.recommended_units || [];
+    let retry = null, speak = null;   // v3.27.0
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/retry/' + pid, undefined, 5000); if (ok) retry = { due: (d.items || []).length, pending: d.pending }; } catch {}
+    try { const { ok, d } = await engineJson(env, u.id, '/api/v1/speech/' + pid + '/words', undefined, 5000); if (ok) speak = { status: d.status }; } catch {}
     return json({ kind: 'grade', ladder: MATH_LADDER_KO, levels, topics: MATH_TOPICS,
       kor: KOR_TOPICS.map(([key, title, icon]) => ({ key, title, icon, open: KOR_OPEN.has(key), done: korDone.filter(k => k === key).length,
         rec: korRec.includes(key) ? ((ko.units[key]?.weak || 0) ? 'weak' : 'due') : null })),
       eng: await engUnits(env, u.id, sum), life: playUnits('life', sum), wise: playUnits('wise', sum),
-      dict: sum?.subjects?.dict ? { weak: sum.subjects.dict.counts.needs_support, checked: sum.subjects.dict.answers } : null });
+      dict: sum?.subjects?.dict ? { weak: sum.subjects.dict.counts.needs_support, checked: sum.subjects.dict.answers } : null, retry, speak });
   }
 
   // ── 인우 수학 ──
@@ -937,20 +958,99 @@ async function engineStudyApi(req, env, path, u, ctx) {
     return json({ is_correct: ok, first: set.results[i] !== undefined });
   }
 
+  // ── v3.27.0 실력 확인 (적응형: 한 문제씩 엔진이 다음 문제를 고름 · 정답은 엔진에만) ──
+  if (path === '/api/engine/diag/start' && m === 'POST') {
+    const gate = await courseGate(env, u, 'diag', 'math'); if (gate) return gate;
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/diagnostic/' + pid + '/start', {}); } catch (e) { return engineErr(e); }
+    if (!res.ok) return json({ error: 'engine_refused' }, 422);
+    const id = 'g_' + randomHex(10);
+    await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'diag',
+      JSON.stringify({ session: res.d.session, total: res.d.total }), JSON.stringify([{ prompt: res.d.item.prompt }])).run();
+    return json({ set: id, total: res.d.total, item: res.d.item });
+  }
+  if (path === '/api/engine/diag/answer' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'diag'), i = Number(b.idx);
+    if (!set || set.finished_at) return json({ error: 'no_set' }, 404);
+    if (i !== set.items.length - 1 || set.results[i] !== undefined) return json({ error: 'bad_request' }, 400);
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/diagnostic/' + pid + '/answer', { session: set.meta.session, answer: String(b.answer ?? '') }); } catch (e) { return engineErr(e); }
+    if (!res.ok) return json({ error: 'engine_refused' }, 422);
+    set.results[i] = res.d.is_correct ? 1 : 0;
+    if (res.d.item) set.items.push({ prompt: res.d.item.prompt });
+    await env.DB.batch([saveResults(env, set), env.DB.prepare('UPDATE engine_sets SET items = ? WHERE id = ?').bind(JSON.stringify(set.items), set.id)]);
+    return json({ is_correct: !!res.d.is_correct, first: true, done: !!res.d.done, item: res.d.item || null });
+  }
+  // ── v3.27.0 다시 도전 (틀렸던 계산의 쌍둥이 문제) ──
+  if (path === '/api/engine/retry/start' && m === 'POST') {
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/retry/' + pid, undefined, 8000); } catch (e) { return engineErr(e); }
+    const items = res.ok ? res.d.items || [] : [];
+    if (!items.length) return json({ error: 'empty', message: '지금은 다시 도전할 문제가 없어요' }, 422);
+    const id = 'r_' + randomHex(10);
+    await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'retry', '{}',
+      JSON.stringify(items.map(x => ({ rid: x.rid, prompt: x.prompt, answer: null })))).run();
+    return json({ set: id, items: items.map(x => ({ prompt: x.prompt, choices: x.choices })) });
+  }
+  if (path === '/api/engine/retry/answer' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'retry'), i = Number(b.idx), it = set?.items?.[i];
+    if (!set || set.finished_at) return json({ error: 'no_set' }, 404);
+    if (!it) return json({ error: 'bad_request' }, 400);
+    const ans = String(b.answer ?? '');
+    if (set.results[i] !== undefined) return json({ is_correct: ans === it.answer, first: false });   // 두 번째부터는 연습
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/retry/' + pid + '/answer', { rid: it.rid, answer: ans }); } catch (e) { return engineErr(e); }
+    if (!res.ok) return json({ error: 'engine_refused' }, 422);
+    set.results[i] = res.d.is_correct ? 1 : 0; it.answer = res.d.answer;
+    await env.DB.batch([saveResults(env, set), env.DB.prepare('UPDATE engine_sets SET items = ? WHERE id = ?').bind(JSON.stringify(set.items), set.id)]);
+    return json({ is_correct: !!res.d.is_correct, first: true });
+  }
+  // ── v3.27.0 영어 말하기 (목소리는 집 컴퓨터에서 확인만 하고 저장하지 않음) ──
+  if (path === '/api/engine/speak/start' && m === 'POST') {
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/speech/' + pid + '/words', undefined, 8000); } catch (e) { return engineErr(e); }
+    if (!res.ok) return json({ error: 'engine_refused' }, 422);
+    if (!['ready', 'not_loaded'].includes(res.d.status)) return json({ error: 'not_ready', message: '말하기 확인을 집 컴퓨터에서 준비하고 있어요. 조금 뒤에 다시 해 봐요' }, 422);
+    const id = 's_' + randomHex(10), words = res.d.words || [];
+    await env.DB.prepare('INSERT INTO engine_sets (id, user_id, kind, meta, items) VALUES (?, ?, ?, ?, ?)').bind(id, u.id, 'speak', JSON.stringify({ tries: {} }),
+      JSON.stringify(words.map(w => ({ prompt: w.word, answer: w.word })))).run();
+    return json({ set: id, words });
+  }
+  if (path === '/api/engine/speak/check' && m === 'POST') {
+    const b = await body(req), set = await loadSet(env, u, b.set, 'speak'), i = Number(b.idx), it = set?.items?.[i];
+    if (!set || set.finished_at) return json({ error: 'no_set' }, 404);
+    if (!it || typeof b.audio !== 'string' || b.audio.length > 2_000_000) return json({ error: 'bad_request' }, 400);
+    const kidMode = u.id === 'ain';   // 아인: 기록 없이 칭찬만
+    let res;
+    try { res = await engineJson(env, u.id, '/api/v1/speech/' + pid + '/check', { word: it.prompt, audio_b64: b.audio, mime: String(b.mime || 'audio/webm').slice(0, 40), record: !kidMode }, 30000); }
+    catch (e) { return engineErr(e); }
+    if (!res.ok) return json({ error: res.status === 409 ? 'not_ready' : 'engine_refused', message: '소리를 확인하지 못했어요. 한 번 더 말해 볼까요?' }, 422);
+    const tries = (set.meta.tries[i] = (set.meta.tries[i] || 0) + 1);
+    // 인우: 맞게 들리면 맞음, 3번 해도 안 들리면 다음 낱말 · 아인: 말해 본 것 자체를 칭찬 (2번이면 다음, 늘 '했어요')
+    if (set.results[i] === undefined && kidMode && (res.d.ok || tries >= 2)) set.results[i] = 1;
+    else if (set.results[i] === undefined && (res.d.ok || tries >= 3)) set.results[i] = res.d.ok ? 1 : 0;
+    await env.DB.batch([saveResults(env, set), env.DB.prepare('UPDATE engine_sets SET meta = ? WHERE id = ?').bind(JSON.stringify(set.meta), set.id)]);
+    return json({ ok: !!res.d.ok, heard: res.d.heard || '', tries, done: set.results[i] !== undefined });
+  }
+
   // ── 세트 마치기 (수학·국어 공통: 기록, 도장, 포인트) ──
   if (path === '/api/engine/finish' && m === 'POST') {
-    const b = await body(req), pre = String(b.set || '').slice(0, 2), kind = { k_: 'kor', e_: 'eng', d_: 'dict', p_: 'play', w_: 'write' }[pre] || 'math';
+    const b = await body(req), pre = String(b.set || '').slice(0, 2), kind = { k_: 'kor', e_: 'eng', d_: 'dict', p_: 'play', w_: 'write', g_: 'diag', r_: 'retry', s_: 'speak' }[pre] || 'math';
     const set = await loadSet(env, u, b.set, kind);
     if (!set) return json({ error: 'no_set' }, 404);
     const keys = kind === 'math' ? set.items.map(x => x.qid) : set.items.map((_, i) => String(i));   // 국어·영어·받아쓰기·놀이는 순서 번호
     if (keys.some(k => set.results[k] === undefined)) return json({ error: 'not_done' }, 400);
     // 받아쓰기는 어절 단위로 셈 (문장 통째로 맞히기는 어려우니까)
     const total = kind === 'dict' ? keys.reduce((a, k) => a + set.results[k].n, 0) : set.items.length;
-    const correct = kind === 'dict' ? keys.reduce((a, k) => a + set.results[k].c, 0) : keys.filter(k => set.results[k] === 1).length, stars = starsFor(correct, total);
+    if (kind === 'diag' && set.items.length < (set.meta.total || 12)) return json({ error: 'not_done' }, 400);
+    const correct = kind === 'dict' ? keys.reduce((a, k) => a + set.results[k].c, 0) : keys.filter(k => set.results[k] === 1).length;
+    // 실력 확인은 일부러 어려운 문제까지 내므로 끝까지 하면 별 3개 (맞힌 수로 별을 매기지 않음)
+    const stars = kind === 'diag' ? 3 : starsFor(correct, total);
     const seconds = Math.max(0, Math.min(3600, Math.round(Number(b.seconds) || 0)));
-    const book = kind === 'play' ? 'e-' + set.meta.subject : { math: 'e-math', kor: 'e-kor', eng: 'e-eng', dict: 'e-dict', write: 'e-write' }[kind];
+    const book = kind === 'play' ? 'e-' + set.meta.subject : { math: 'e-math', kor: 'e-kor', eng: 'e-eng', dict: 'e-dict', write: 'e-write', diag: 'e-diag', retry: 'e-retry', speak: 'e-speak' }[kind];
     const title = kind === 'math' ? `맞춤 수학 · ${MATH_TOPICS[set.meta.topic]}` : kind === 'kor' ? `맞춤 국어 · ${set.meta.title}` : kind === 'dict' ? `받아쓰기 · ${set.meta.title}`
-      : kind === 'play' ? `${PLAY_SUBJ[set.meta.subject][0]} · ${set.meta.title}` : kind === 'write' ? `한글 쓰기 · ${set.meta.title}` : `영어 놀이 · ${set.meta.title}`;
+      : kind === 'play' ? `${PLAY_SUBJ[set.meta.subject][0]} · ${set.meta.title}` : kind === 'write' ? `한글 쓰기 · ${set.meta.title}`
+      : kind === 'diag' ? '수학 · 실력 확인' : kind === 'retry' ? '수학 · 다시 도전' : kind === 'speak' ? '영어 · 소리 내어 말하기' : `영어 놀이 · ${set.meta.title}`;
     const first = !set.finished_at;
     if (first) {
       const wrong = JSON.stringify(kind === 'dict' ? set.items.filter((x, i) => set.results[keys[i]].c < set.results[keys[i]].n).map(x => x.text)
@@ -962,7 +1062,8 @@ async function engineStudyApi(req, env, path, u, ctx) {
       ]);
     }
     if (first && Array.isArray(b.signals)) signalRecord(env, u.id, ctx, kind, set, keys, b.signals);
-    const key = kind === 'math' ? set.meta.topic : kind === 'kor' ? set.meta.standard_key : kind === 'dict' ? 'dict' : kind === 'play' ? `${set.meta.subject}.${set.meta.unit}` : set.meta.unit;
+    const key = kind === 'math' ? set.meta.topic : kind === 'kor' ? set.meta.standard_key : kind === 'dict' ? 'dict' : kind === 'play' ? `${set.meta.subject}.${set.meta.unit}`
+      : kind === 'diag' ? 'math' : kind === 'retry' ? 'retry' : kind === 'speak' ? 'speak' : set.meta.unit;
     const rules0 = await pointRules(env), fast = TOO_FAST(rules0, Math.floor(Date.now() / 1000) - set.created_at, total);
     const cm = first && !fast ? await courseMark(env, u, kind, key, stars) : { inCourse: false, free: false };
     // 같은 주제는 하루 한 번만 포인트 · 너무 빨리 끝내면 포인트 없음 · 코스 밖은 자유 공부 상한

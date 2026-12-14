@@ -424,3 +424,13 @@ button.wmodel{cursor:pointer;background:#eef6ff;border-color:#bcd6f5}
 .wfb{min-height:30px;text-align:center;font-family:Jua,sans-serif;font-size:19px;margin-top:8px;color:#8c7a68}.wfb.ok{color:#3f9a24}.wfb.no{color:#d9572e}
 .ps-write{background:#fff0e8}
 @media (max-width:600px){.wmain{grid-template-columns:1fr}.wmodel{width:110px;height:110px;justify-self:center}}
+
+/* v3.27.0 다시 도전 · 영어 말하기 */
+.rtic{background:#ffe3d6}.rt{color:#e0603c;font-style:normal}.rtgo{background:#ff8a5c}
+.spic{background:#e2f0ff}.sp{color:#3a7bd5;font-style:normal}.spgo{background:#3a7bd5}
+.spcard{text-align:center;padding:10px 6px}.spemo{font-size:96px;line-height:1.1}.spword{font:54px Jua;color:#3a2a22;letter-spacing:1px;margin-top:6px}
+.spko{font-size:18px;color:#8b6a55;margin-bottom:12px}.spbtns{display:flex;gap:22px;justify-content:center;margin:8px 0 6px}
+.spsay,.spmic{width:108px;height:108px;border-radius:50%;border:0;font-size:46px;cursor:pointer;box-shadow:0 6px 0 #0001}
+.spsay{background:#fff3e8}.spmic{background:#3a7bd5;color:#fff}.spmic.on{background:#e85e3f;animation:spPulse 1s infinite}.spmic:disabled{opacity:.5}
+@keyframes spPulse{50%{transform:scale(1.08)}}
+.spmsg{font:20px Jua;color:#56280f;min-height:30px;margin:10px 0 0}

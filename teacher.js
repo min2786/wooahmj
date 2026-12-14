@@ -347,8 +347,21 @@
     const noticeCard = !NT ? '' : `<section class="card ysum" style="margin-top:14px"><h3>📒 학교 알림장 <small class="logsub">최근 7일 · 엔진이 읽고 반영한 것</small></h3>${NT.length ? NT.map(n => `<div class="ysub"><b>${md(n.date)}</b>
       <div class="chips">${n.early_dismissal.map(e => `<span class="chip">🏠 ${md(e.date)} ${e.time} 하교</span>`).join('')}${n.topics.map(t => `<span class="chip">📝 ${esc(t.label)} → 코스 도전 칸</span>`).join('')}${n.dict_level ? `<span class="chip">✏️ 받아쓰기 ${n.dict_level}급</span>` : ''}${!n.early_dismissal.length && !n.topics.length && !n.dict_level ? '<span class="chip w">반영할 것 없음</span>' : ''}</div>
       <details class="nraw"><summary>원문 보기</summary><pre>${esc(n.text)}</pre></details></div>`).join('') : '<p class="tnone">최근 7일 알림장이 없어요</p>'}</section>`;
-    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${schoolCard}${noticeCard}<div id="paperBox"></div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
+    // v3.27.0 실력 확인(진단평가) · 다시 도전 · 영어 말하기
+    const DG = R.diag, RT = R.retry, SP = R.speak;
+    const diagCard = !DG ? '' : `<section class="card ysum" style="margin-top:14px"><h3>🧭 실력 확인 <small class="logsub">${DG.due?.due ? '다음 코스 수학 칸이 실력 확인으로 나와요 · ' + esc(DG.due.reason) : esc(DG.due?.reason || '')}</small></h3>
+      ${DG.now.map(v => `<div class="ysub"><b>${esc(v.topic_ko)}</b> ${esc(v.text.split(': ').slice(1).join(': '))} <small>${v.answers ? `근거 ${v.answers}문제${v.confident ? '' : ' · 아직 근거가 적어 대략적이에요'}` : '아직 근거가 없어요'}</small>
+        <div class="dglv">${v.levels.map(l => `<span title="${esc(l.label_ko)}" class="${l.p >= .75 ? 'ok' : l.p >= .5 ? 'mid' : 'lo'}">${esc(l.label_ko.replace(/\s*\(.+\)/, ''))}</span>`).join('')}</div></div>`).join('')}
+      ${DG.compare.length ? `<p class="pwhint">지금 계단 단계와 비교: ${DG.compare.map(c => `${esc(c.topic_ko)} — ${esc(c.note)}`).join(' · ')} <small>(2~3주 비교한 뒤 문제 고르기에 쓸지 정해요)</small></p>` : ''}
+      ${DG.sessions.length ? `<details class="nraw"><summary>지난 실력 확인 ${DG.sessions.length}번</summary>${DG.sessions.map(x => `<p><b>${new Date(x.at).toLocaleDateString('ko-KR')}</b> ${x.correct}/${x.total} · ${x.text.map(esc).join(' ')}</p>`).join('')}</details>` : ''}
+      ${DG.due?.due ? '' : '<button class="savebtn alt sm" id="diagReq">다음 코스에 실력 확인 넣기</button>'}</section>`;
+    const retryCard = !RT && !SP ? '' : `<section class="card ysum" style="margin-top:14px"><h3>🔁 다시 도전 · 🎤 영어 말하기 <small class="logsub">최근 30일</small></h3>
+      ${RT ? `<div class="ysub"><b>다시 도전</b> 해결 ${RT.cleared} · 기다리는 중 ${RT.pending} · 세 번 해도 어려움 ${RT.stuck}${RT.stuck_items.length ? `<div class="chips">${RT.stuck_items.map(x => `<span class="chip w">${esc(x.expr)} <small>(처음 답 ${esc(x.wrong)})</small></span>`).join('')}</div><small>이 문제들은 옆에서 같이 풀어 봐 주세요</small>` : ''}</div>` : ''}
+      ${SP ? `<div class="ysub"><b>영어 말하기</b> ${{ ready: '준비됨', not_loaded: '준비됨', installing: '집 컴퓨터가 음성 인식을 설치하는 중', loading: '모델 불러오는 중', error: '설치 실패 — 다음 재시작 때 다시 시도해요', not_installed: '아직 설치 전' }[SP.status] || esc(SP.status)} · 말해 본 낱말 ${SP.words}개
+        ${SP.good.length ? `<div class="chips">${SP.good.map(w => `<span class="chip">${esc(w)}</span>`).join('')}</div>` : ''}${SP.hard.length ? `<div class="chips">${SP.hard.map(w => `<span class="chip w">${esc(w)}</span>`).join('')}</div><small>잘 안 들린 낱말 — 아이 발음을 컴퓨터가 잘못 들은 것일 수도 있어요</small>` : ''}</div>` : ''}</section>`;
+    $('report').innerHTML = viewBar() + stats + skills + `<div class="g2">${left}${right}</div>${schoolCard}${noticeCard}${diagCard}${retryCard}<div id="paperBox"></div>${dictCard}${tbCard}${eng}<section class="card" style="margin-top:14px">${recent}</section>`;
     bindView(); if (kid === 'inwoo') loadTextbook(); loadPaper(kid);
+    if ($('diagReq')) $('diagReq').onclick = async () => { const x = await Auth.call('/api/parent/diag/request', { method: 'POST' }); toast(x.error ? '요청하지 못했어요 (집 컴퓨터 확인)' : '내일 코스 수학 칸이 실력 확인으로 나와요'); };
     async function loadTextbook() {
       const box = $('tbCard'); if (!box) return;
       const r = await Auth.call('/api/parent/textbook');

@@ -23,6 +23,10 @@
 .box:before,.box:after{content:"";position:absolute;background:#f0dfd5}.box:before{left:50%;top:0;bottom:0;width:1px}.box:after{top:50%;left:0;right:0;height:1px}
 .box.m{color:#cfcfcf}
 .foot{position:absolute;bottom:9mm;left:13mm;right:13mm;display:flex;justify-content:space-between;font-size:10.5px;color:#a07a62}
+.wq{margin:4mm 0 2mm;font-size:16px;line-height:1.5}.wq b{font:15px Jua;color:#c9532f;margin-right:4px}
+.lines{border-top:1px solid #d9c3b5}.lines i{display:block;height:11mm;border-bottom:1px solid #d9c3b5}
+.topic{font:20px Jua;color:#56280f;margin:3mm 0 1mm}.hint{font-size:13px;color:#8b4d37;margin-bottom:4mm}
+.ck{list-style:none;padding:0}.ck li{font-size:15px;margin:5px 0}.ck li:before{content:"☐ ";font-size:17px}
 .ans li{font-size:17px;margin:6px 0}.ans{padding-left:22px}
 @media print{body{background:#fff}.tool{display:none}.page{margin:0;box-shadow:none;width:auto;min-height:auto;padding:0}.foot{bottom:0}}
 </style></head><body>
@@ -50,6 +54,15 @@ const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(
     kid = `<div class="inst">세로로 계산해요. <b>받아올림·받아내림 숫자</b>도 위 칸에 작게 써요.</div><div class="math">`
       + t.items.map(it => `<div class="vs"><span class="nn">${it.n}</span><div class="c">받아올림·받아내림</div>&nbsp;${String(it.a).split('').join(' ')}<u>${it.op} ${String(it.b).split('').join(' ')}</u><div class="a"></div></div>`).join('') + '</div>';
     par = `<ol class="ans">${t.items.map(it => `<li>${it.a} ${it.op} ${it.b} = ${it.answer}</li>`).join('')}</ol>`;
+  } else if (t.kind === 'why') {
+    kid = `<div class="inst">답만 쓰지 말고 <b>왜 그런지</b>도 써요. 그림을 그려도 좋아요. 천천히, 생각나는 대로 써도 괜찮아요.</div>`
+      + t.items.map(it => `<div class="wq"><b>${it.n}</b>${esc(it.q)}</div><div class="lines">${'<i></i>'.repeat(it.lines || 3)}</div>`).join('');
+    par = `<div class="inst">문제를 같이 읽어 주는 건 괜찮지만, 이유는 아이 말로 쓰게 해 주세요. 맞춤법은 고쳐 주지 않아요.</div><ol class="ans">${t.items.map(it => `<li><b>${esc(it.answer)}</b><br><small>예시 설명: ${esc(it.model)}</small></li>`).join('')}</ol>`;
+  } else if (t.kind === 'essay') {
+    const it = t.items[0] || {}, ck = t.essay_checks || {};
+    kid = `<div class="inst">주제를 보고 생각나는 대로 써요. <b>한 칸에 한 글자</b>, 띄어 쓸 땐 한 칸 비우고, 문장이 끝나면 <b>마침표</b>를 찍어요. 3문장 넘게 써 보아요.</div>`
+      + `<div class="topic">✏️ ${esc(it.topic)}</div><div class="hint">이런 걸 써 보면 좋아요: ${esc(it.hint)}</div>${grid(it.lines || 8)}`;
+    par = `<div class="inst">주제를 함께 읽고 무엇을 쓸지 말로 먼저 이야기해 보면 좋아요. 다 쓴 뒤에는 고쳐 주지 말고 그대로 사진을 찍어 주세요.</div><p>이렇게 확인해요:</p><ul class="ck">${(it.checks || []).map(k => `<li>${esc(ck[k] || k)}</li>`).join('')}</ul>`;
   } else {
     kid = `<div class="inst">흐린 글자를 따라 쓰고, 오른쪽 빈칸에는 혼자 써 보아요. 획 순서를 생각하며 천천히 써요.</div><div class="hw">`
       + t.items.map(it => `<div class="hwr"><div class="box">${esc(it.char)}</div><div class="box m">${esc(it.char)}</div><div class="box"></div><div class="box"></div></div>`).join('') + '</div>';

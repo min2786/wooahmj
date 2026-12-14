@@ -251,6 +251,18 @@
       if (!right && r.first) it.hint = [r.hint_ko, r.strategy_hint?.hint_ko && `${r.strategy_hint.representation ? '[' + r.strategy_hint.representation + '] ' : ''}${r.strategy_hint.hint_ko}`].filter(Boolean).join('\n') || it.hint;
     } else right = pickv === it.answer;
     const sg = sigNow(); if (sg) { sg.tries++; if (sg.first == null) sg.first = sigMs(sg); if (right && sg.total == null) sg.total = sigMs(sg); }
+    // 실력 확인: 첫 답으로 끝 (틀려도 다시 고르지 않고 다음 문제로 · 다음 문제는 엔진이 골라 줌)
+    if (q.mode === 'diag') {
+      q.results[q.idx] = !!right; if (!right) q.missed[q.idx] = true;
+      if (r.item) q.qs[q.idx + 1] = diagItem(r.item);
+      btn.classList.add(right ? 'right' : 'nope');
+      $('qChoices').querySelectorAll('.choice').forEach(b => b.disabled = true);
+      const fb = $('qFeed'); fb.hidden = false; fb.className = 'feedback';
+      $('qFeedText').textContent = right ? '🎉 정답이에요!' : '🙂 괜찮아요! 어려운 문제도 섞여 있어요. 다음 문제로 가요';
+      $('qNext').textContent = q.idx === q.qs.length - 1 ? '결과 보기　›' : '다음 문제　›';
+      say(right ? '정답이에요!' : '괜찮아요, 다음 문제로 가요');
+      saveSession(); dots(); score(); $('qNext').focus(); return;
+    }
     if (right) {
       q.results[q.idx] = !q.missed[q.idx];
       btn.classList.add('right');
@@ -376,6 +388,7 @@
   }
   function startSlot(x, btn) {
     if (x.kind === 'math') return startMath(x.key, btn);
+    if (x.kind === 'diag') return startDiag(btn);
     if (x.kind === 'kor') return startKor(x.key, btn);
     if (x.kind === 'eng') return startEng(x.key, btn);
     if (x.kind === 'nuri') return startNuri(btn);
@@ -416,8 +429,8 @@
         + (em.write ? `<section class="subjc newsec insmall"><div class="shead"><span class="engic ps-write">✏️</span><div><h4><em class="p-write">한글 쓰기</em></h4><p>펜으로 3글자 · 따라 → 보고 → 가리고 → 듣고</p></div></div>
           <div class="engunits">${em.write.map(x => `<button class="kt eu" data-wu="${esc(x.unit)}"><i class="e">${esc(x.icon)}</i><span class="kn">${esc(x.title)}</span></button>`).join('')}</div></section>` : '')
         + playSection('num', '수 놀이', '🔢', '세어 보기 · 수의 순서 · 더 큰 수 · 모으기·가르기 · 6문제', em.num, true)
-        + engSection(true) + playSection('story', '이야기 듣기', '📚', '짧은 이야기를 듣고 그림을 골라요 · 4문제', em.story, true));
-      $('nuriGo').onclick = startNuri; bindEng(b); bindPlay(b); b.querySelectorAll('[data-wu]').forEach(x => x.onclick = () => startWrite(x.dataset.wu, x)); return;
+        + engSection(true) + speakSection(true) + playSection('story', '이야기 듣기', '📚', '짧은 이야기를 듣고 그림을 골라요 · 4문제', em.story, true));
+      $('nuriGo').onclick = startNuri; bindEng(b); bindPlay(b); if ($('speakGo')) $('speakGo').onclick = () => startSpeak($('speakGo')); b.querySelectorAll('[data-wu]').forEach(x => x.onclick = () => startWrite(x.dataset.wu, x)); return;
     }
     // 인우: 수학(위) · 국어(아래) 두 칸
     const lv = em.levels || {}, N = em.ladder.length;
@@ -440,11 +453,13 @@
       <div class="mtiles">${Object.keys(TILE).map(tile).join('')}</div></section>
       <section class="subjc"><div class="shead"><img src="/img/kor.png" alt=""><div><h4><em class="k">국어</em> 주제 고르기</h4><p>주제 하나에 5문제 · <span class="speak">말해 보기</span>는 소리 내어 답해요</p></div></div>
       <div class="kcols">${GROUPS.map(([g, c, re]) => `<div class="kgroup"><h5><span style="background:${c}"></span>${g}</h5>${em.kor.filter(k => re.test(k.key)).map(kt).join('')}</div>`).join('')}</div></section>
-      ${engSection(false)}
+      ${retrySection()}${engSection(false)}${speakSection()}
       <section class="subjc newsec"><div class="shead"><span class="engic dic">✏️</span><div><h4><em class="d">받아쓰기</em></h4><p>하루 5문장 · 듣고 공책에 쓰고, 정답을 보며 어절마다 체크해요</p></div><button class="dictgo" id="dictGo">✏️ 받아쓰기 시작</button></div></section>
       ${playSection('life', '생활 수학', '🕐', '시계 보기 · 돈 세기 · 길이 비교 · 6문제', em.life)}
       ${playSection('wise', '슬기로운 생활', '🌱', '학교 · 사람들 · 우리나라 · 탐험 · 6문제', em.wise)}`;
     bindEng(b); bindPlay(b); $('dictGo').onclick = () => startDict($('dictGo'));
+    if ($('retryGo')) $('retryGo').onclick = () => startRetry($('retryGo'));
+    if ($('speakGo')) $('speakGo').onclick = () => startSpeak($('speakGo'));
     b.querySelectorAll('[data-t]').forEach(x => x.onclick = () => startMath(x.dataset.t, x));
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => startKor(x.dataset.k, x));
   }
@@ -882,6 +897,92 @@
       prompt: x.prompt, pic: x.passage, picKind: 'story', img: x.image, follow: x.follow_up, choices: x.choices, open: x.open, tips: x.tips,
       say: [x.passage, x.prompt].filter(Boolean).join(' '), hint: x.open ? '생각한 것을 소리 내어 말해 봐요' : '글을 다시 천천히 읽어 볼까요? 🔊를 눌러 들어 봐도 좋아요' })));
   }
+  // ── v3.27.0 실력 확인 · 다시 도전 ──
+  const diagItem = x => ({ prompt: '계산해 보세요', pic: x.prompt, picKind: 'big', choices: x.choices, say: x.prompt, hint: '천천히 생각해 봐요. 몰라도 괜찮아요' });
+  async function startDiag(btn) {
+    const r = await engStart('/api/engine/diag/start', {}, btn); if (!r) return;
+    const items = Array.from({ length: r.total }, (_, i) => i ? { prompt: '', pic: '', picKind: 'big', choices: [], say: '', hint: '' } : diagItem(r.item));
+    engQuiz('diag', r.set, '수학 · 실력 확인', items);
+    $('qHelp').innerHTML = '🧭 <b>지금 실력을 알아보는 문제예요.</b><br>쉬운 문제와 어려운 문제가 섞여 있어요. 모르면 생각나는 답을 골라도 괜찮아요';
+  }
+  function retrySection() {
+    if (!em.retry?.due) return '';
+    return `<section class="subjc newsec retrysec"><div class="shead"><span class="engic rtic">🔁</span><div><h4><em class="rt">다시 도전</em></h4><p>지난번에 틀렸던 계산을 숫자만 바꿔서 다시! · ${em.retry.due}문제</p></div><button class="dictgo rtgo" id="retryGo">🔁 다시 도전</button></div></section>`;
+  }
+  async function startRetry(btn) {
+    const r = await engStart('/api/engine/retry/start', {}, btn); if (!r) return;
+    engQuiz('retry', r.set, '수학 · 다시 도전', r.items.map(x => ({ prompt: '지난번에 틀렸던 모양이에요. 이번엔 할 수 있어요!', pic: x.prompt, picKind: 'big', choices: x.choices, say: x.prompt, hint: '세로로 써서 일의 자리부터 천천히 해 볼까요?' })));
+  }
+  // ── v3.27.0 영어 소리 내어 말하기 (목소리는 집 컴퓨터에서 확인만 하고 저장하지 않음) ──
+  function speakSection(small) {
+    const st = em.speak?.status, ain = Auth.user() === 'ain';
+    if (!st || st === 'not_installed' || st === 'unknown') return '';
+    const ready = st === 'ready' || st === 'not_loaded';
+    return `<section class="subjc newsec spsec${small ? ' insmall' : ''}"><div class="shead"><span class="engic spic">🎤</span><div><h4><em class="sp">영어</em> ${ain ? '따라 말하기' : '소리 내어 말하기'}</h4><p>${ready ? (ain ? '그림을 보고 듣고 따라 말해요 · 5개' : '그림을 보고 영어 낱말을 말해요 · 5개') : '집 컴퓨터가 말하기 준비 중이에요 (처음 한 번만)'}</p></div>${ready ? '<button class="dictgo spgo" id="speakGo">🎤 말하기</button>' : ''}</div></section>`;
+  }
+  let sk = null;
+  async function startSpeak(btn) {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { alert('이 기기에서는 녹음을 할 수 없어요'); return; }
+    const r = await engStart('/api/engine/speak/start', {}, btn); if (!r) return;
+    sk = { set: r.set, words: r.words, idx: 0, state: 'ready', res: [], t0: Date.now(), heard: null, tries: 0 };
+    $('app').hidden = true; $('speak').hidden = false; window.scrollTo(0, 0); keepAwake(true);
+    if (history.state?.speak !== true) history.pushState({ speak: true }, '');
+    renderSpeak();
+  }
+  function renderSpeak() {
+    const w = sk.words[sk.idx], box = $('sBox'), n = sk.words.length, ain = Auth.user() === 'ain';
+    $('sTop').innerHTML = `영어 · 소리 내어 말하기 <span class="dprog">${sk.idx + 1} / ${n}</span>`;
+    const msg = sk.state === 'rec' ? '🔴 듣고 있어요… 말하고 나서 다시 눌러요' : sk.state === 'wait' ? '👂 집 컴퓨터가 듣고 있어요…'
+      : sk.state === 'ok' ? '🎉 잘 들렸어요!' : sk.state === 'again' ? (ain ? '🙂 좋아요! 한 번 더 크게 말해 볼까요?' : `🤔 "${esc(sk.heard || '…')}"처럼 들렸어요. 🔊로 듣고 한 번 더!`)
+      : sk.state === 'next' ? '👍 잘했어요! 다음 낱말로 가요' : ain ? '🔊로 듣고, 🎤를 누르고 따라 말해 봐요' : '🔊로 먼저 듣고, 🎤를 눌러 말해 봐요';
+    box.innerHTML = `<div class="spcard"><div class="spemo">${esc(w.emoji)}</div><div class="spword">${esc(w.word)}</div><div class="spko">${esc(w.ko)}</div>
+      <div class="spbtns"><button class="spsay" id="spSay" aria-label="듣기">🔊</button><button class="spmic${sk.state === 'rec' ? ' on' : ''}" id="spMic" aria-label="말하기" ${sk.state === 'wait' ? 'disabled' : ''}>🎤</button></div>
+      <p class="spmsg">${msg}</p>${['ok', 'next'].includes(sk.state) ? `<button class="dgo" id="spNext">${sk.idx === n - 1 ? '다 했어요 ›' : '다음 낱말 ›'}</button>` : ''}</div>
+      <p class="dnote">목소리는 집 컴퓨터에서 확인만 하고 저장하지 않아요</p>`;
+    $('spSay').onclick = () => say(w.word, 'en');
+    $('spMic').onclick = () => { if (Date.now() - (sk.tap || 0) < 700) return; sk.tap = Date.now(); sk.state === 'rec' ? stopRec() : startRec(); };   // 두 번 눌림 막기
+    if ($('spNext')) $('spNext').onclick = () => { if (sk.idx === n - 1) return speakFinish(); sk.idx++; sk.state = 'ready'; sk.heard = null; renderSpeak(); };
+  }
+  async function startRec() {
+    stopVoice();
+    try { sk.stream = sk.stream || await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { alert('마이크를 쓸 수 있게 허락해 주세요 (엄마·아빠에게 물어봐요)'); return; }
+    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+    sk.chunks = []; sk.rec = new MediaRecorder(sk.stream, type ? { mimeType: type } : undefined);
+    sk.rec.ondataavailable = e => e.data.size && sk.chunks.push(e.data);
+    sk.rec.onstop = sendRec;
+    sk.rec.start(); sk.state = 'rec'; renderSpeak();
+    clearTimeout(sk.cut); sk.cut = setTimeout(() => sk?.state === 'rec' && stopRec(), 4000);   // 길게 녹음하지 않음 (화면에 시간은 안 보임)
+  }
+  function stopRec() { clearTimeout(sk.cut); if (sk.rec?.state === 'recording') sk.rec.stop(); sk.state = 'wait'; renderSpeak(); }
+  async function sendRec() {
+    const blob = new Blob(sk.chunks, { type: sk.rec.mimeType || 'audio/webm' });
+    const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(blob); });
+    const r = await Auth.call('/api/engine/speak/check', { method: 'POST', body: { set: sk.set, idx: sk.idx, audio: b64, mime: blob.type } });
+    if (!sk) return;
+    if (r.status === 401) return Auth.expired();
+    if (r.error) { sk.state = 'ready'; renderSpeak(); $('sBox').querySelector('.spmsg').textContent = r.message || '잘 안 들렸어요. 한 번 더 말해 볼까요?'; return; }
+    sk.heard = r.heard;
+    sk.state = r.ok ? 'ok' : r.done ? 'next' : 'again';
+    if (Auth.user() === 'ain' && r.done) sk.state = 'ok';   // 아인: 말해 본 것으로 칭찬
+    if (r.ok) say('Great!', 'en');
+    renderSpeak();
+  }
+  async function speakFinish() {
+    const seconds = Math.round((Date.now() - sk.t0) / 1000), set = sk.set;
+    closeSpeak(false, true);
+    q = { mode: 'speak', set, title: '영어 · 말하기', elapsed: seconds, t0: Date.now(), qs: [], results: [] };
+    engineFinish();
+  }
+  function closeSpeak(fromPop, keep) {
+    keepAwake(false); stopVoice(); clearTimeout(sk?.cut);
+    try { sk?.rec?.state === 'recording' && sk.rec.stop(); sk?.stream?.getTracks().forEach(t => t.stop()); } catch {}
+    sk = null; $('speak').hidden = true; $('app').hidden = keep ? true : false;
+    if (!fromPop && history.state?.speak) history.back();
+    if (!keep) load();
+  }
+  $('sBack').onclick = () => askLeave('끝까지 말하면 포인트를 받아요. 그래도 그만할까요?', () => closeSpeak(false));
+  window.addEventListener('popstate', () => { if (!$('speak').hidden) closeSpeak(true); });
   function showExample(r, then) {
     $('exLv').textContent = `${r.topic_ko} · ${r.level.label_ko}`;
     $('exBody').innerHTML = r.worked_examples.map(w => `<div class="ex"><div class="exq">${esc(w.prompt.replace('= ?', '= ?'))}</div>${w.representation ? `<span class="exrep">${esc(w.representation)}로 생각해요</span>` : ''}<ol>${w.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>`).join('');
@@ -909,6 +1010,8 @@
     $('dRetry').textContent = '공부하기로'; $('dRetry').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); };
     if (done.mode === 'eng') { $('dNext').onclick = () => { $('done').hidden = true; startEng(done.unit, document.createElement('button')); }; }
     if (done.mode === 'play') { $('dNext').onclick = () => { $('done').hidden = true; startPlay(done.subject, done.unit, document.createElement('button')); }; }
+    if (done.mode === 'speak') { $('dNext').textContent = '한 번 더 말하기 ›'; $('dNext').onclick = () => { $('done').hidden = true; startSpeak(document.createElement('button')); }; }
+    if (done.mode === 'diag' || done.mode === 'retry') { $('dNext').hidden = true; if (done.mode === 'diag') $('dMsg').textContent = '실력 확인 끝! 정말 잘했어요. 엄마·아빠가 결과를 볼 수 있어요'; }
     if (done.mode === 'kor') { $('dNext').onclick = () => { $('done').hidden = true; $('dRetry').textContent = '다시 풀기'; closeQuiz(false); }; $('dNext').textContent = '다른 주제 고르기 ›'; $('dRetry').hidden = true; }
     q = null; say(r.stars >= 1 ? '다 풀었어요! 잘했어요!' : '다시 도전해 볼까요?');
     loadEngine();

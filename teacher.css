@@ -188,3 +188,7 @@
 .pup{cursor:pointer}.pdrop{margin-top:10px;border:2px dashed #ffb59f;border-radius:12px;padding:12px;text-align:center;font-size:14px;color:#8b4d37;background:#fff}.pdrop.on{background:#ffe9df}
 .pnew{display:flex;gap:8px;align-items:center;margin:6px 0 4px}.pnew select{font:15px 'Gowun Dodum';border:1px solid #f0cdbb;border-radius:10px;padding:6px 8px;background:#fff}
 .pbtns .savebtn{flex:0 1 220px;padding:10px 16px}.pbtns a.savebtn{background:#ff7657;color:#fff}.pnew .savebtn{flex:0 0 auto;width:auto}
+
+/* v3.27.0 실력 확인 단계 막대 */
+.dglv{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}.dglv span{font-size:12px;padding:3px 8px;border-radius:999px;background:#f3ece7;color:#7a6151}
+.dglv .ok{background:#dff3d6;color:#2f6b1e}.dglv .mid{background:#fff1c9;color:#7a5a00}.dglv .lo{background:#fbe0d8;color:#9a3a22}

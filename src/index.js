@@ -174,7 +174,7 @@ async function ttsForChild(req, env, ctx, u) {
   const text = String(b.text || '').replace(/\s+/g, ' ').trim();
   if (!text || text.length > 400) return json({ error: 'bad_request' }, 400);
   const speed = Math.min(1.3, Math.max(0.6, Number(b.speed) || 0.85)), voice = b.voice === 'en' ? 'en' : 'default';
-  const key = new Request('https://tts-cache.wooahmj/' + (await sha256hex(JSON.stringify(voice === 'en' ? [text, speed, 'en'] : [text, speed]))));
+  const key = new Request('https://tts-cache.wooahmj/' + (await sha256hex(JSON.stringify(voice === 'en' ? [text, speed, 'en-kokoro'] : [text, speed]))));
   const cache = caches.default;
   const hit = await cache.match(key);
   if (hit) return hit;

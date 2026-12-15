@@ -1131,7 +1131,10 @@ async function engineStudyApi(req, env, path, u, ctx) {
       if (it.skill) skillRecord(env, u.id, ctx, 'en', it.unit || set.meta.unit, [{ skill_id: it.skill, label: it.label, correct: ok,
         chosen: String(b.answer ?? '').slice(0, 60), answer: String(it.answer).slice(0, 60) }]);
     }
-    return json({ is_correct: ok, ...(ok ? { meaning: it.meaning, after: it.after } : {}) });   // 뜻은 맞힌 뒤에만 (정답이 드러나지 않게)
+    // 낱말 카드 놓기: 틀려도 앞에서부터 맞게 놓은 장수만 알려 줌 → 그만큼은 남기고 나머지만 다시 (전부 지워지지 않게)
+    let keep;
+    if (!ok && it.type === 'order') { const a = String(it.answer).split(' '), g = String(b.answer ?? '').split(' '); keep = 0; while (keep < a.length && a[keep] === g[keep]) keep++; }
+    return json({ is_correct: ok, ...(ok ? { meaning: it.meaning, after: it.after } : {}), ...(keep !== undefined ? { keep } : {}) });   // 뜻은 맞힌 뒤에만 (정답이 드러나지 않게)
   }
 
   // ── 받아쓰기 (인우): 듣고 공책에 쓰기 → 어절마다 체크 ──

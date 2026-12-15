@@ -214,8 +214,8 @@
     $('sSt').textContent = q.results.filter(r => r === null).length;
   }
   // 문장 만들기: 낱말 카드를 차례로 눌러 줄에 놓기 (누른 카드를 다시 누르면 빼기) → 띄어쓰기 연습
-  function renderOrder(it) {
-    it.built = [];
+  function renderOrder(it, keep) {
+    it.built = keep ? (it.built || []).slice(0, keep) : [];   // 틀렸을 때 앞에서부터 맞은 카드는 그대로 둠
     const box = $('qChoices'); box.className = 'choices order';
     const draw = () => {
       const full = it.built.length === it.choices.length;
@@ -289,7 +289,11 @@
         it.wrongs = (it.wrongs || 0) + 1;
         if (it.wrongs >= 2 || r.ladder_now) offerLadder(it);
       }
-      if (it.type === 'order') { $('qFeedText').textContent = '🤔 순서를 다시 맞춰 볼까요?'; setTimeout(() => { if (q && q.qs[q.idx] === it && q.results[q.idx] === null) renderOrder(it); }, 900); }
+      if (it.type === 'order') {
+        const k = r.keep || 0;
+        $('qFeedText').textContent = k ? `👍 앞의 ${k}장은 맞았어요! 그다음 낱말만 다시 찾아봐요` : '🤔 첫 낱말부터 다시! 대문자로 시작하는 카드가 맨 앞이에요';
+        setTimeout(() => { if (q && q.qs[q.idx] === it && q.results[q.idx] === null) renderOrder(it, k); }, 900);
+      }
       saveSession(); score();
     }
   }

@@ -170,7 +170,7 @@
     pic.style.fontSize = ''; if (!it.picHtml) fitPic(pic);
     $('qChoices').className = 'choices' + (it.choices.length && it.choices.every(c => !/[A-Za-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/.test(c)) ? ' emo' : '') + (it.choices.some(c => [...String(c)].length > (it.picKind === 'vishtml' ? 4 : 5)) ? ' long' : it.choices.length === 3 ? ' three' : '') + (it.choices.length === 2 ? ' two' : '') + (it.choices.every(c => /^[\u3131-\u318E]$/.test(c)) ? ' jamo' : '');
     // 모든 과목: 보기마다 🔊 (누르면 그 보기만 읽어 주고, 답으로 고르지는 않음)
-    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) && !it.noCsay ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
+    $('qChoices').innerHTML = it.choices.map((c, i) => `<button class="choice${EMOJI_ONLY(String(c)) ? ' emo' : ''}" data-i="${i}"><span class="ctx">${esc(c)}</span>${hasWords(c) && !it.noCsay ? `<span class="csay" role="button" tabindex="-1" aria-label="${i + 1}번 보기 듣기">🔊</span>` : ''}</button>`).join('');
     if (it.open) $('qChoices').innerHTML = `<button class="choice said" data-i="-1">🗣️ 소리 내어 말해 봤어요</button>`;
     $('qChoices').querySelectorAll('.choice').forEach(b => b.onclick = e => {
       if (e.target.closest('.csay')) { e.stopPropagation(); sigTap('replays'); const c = it.choices[+b.dataset.i]; it.clang === 'en' ? say(c, 'en') : say(speakChoice(c)); b.classList.remove('talk'); void b.offsetWidth; b.classList.add('talk'); return; }

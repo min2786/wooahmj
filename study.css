@@ -449,3 +449,7 @@ button.wmodel{cursor:pointer;background:#eef6ff;border-color:#bcd6f5}
   .shero .tx{width:58%}
   .week{width:34%}
 }
+
+/* 그림(이모지)만 있는 보기: 작아서 무슨 그림인지 안 보이던 문제 → 크게 */
+.choice.emo{min-height:110px}.choice.emo .ctx{font-size:64px;line-height:1.1}
+@media(max-width:760px){.choice.emo{min-height:96px}.choice.emo .ctx{font-size:52px}}

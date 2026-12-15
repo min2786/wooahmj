@@ -130,7 +130,7 @@
         <p class="pwhint">${pw.home_today ? '오늘은 방학·공휴일 시간이에요. ' : ''}${homeDays.length ? `앞으로 2주 중 방학·공휴일 평일: ${homeDays.join(', ')}` : '앞으로 2주 안에는 방학·공휴일 평일이 없어요.'}</p>` : ''}
         <h4 class="th4">세부 옵션</h4>
         <div class="pwopt"><span>끄는 방식</span><div class="vseg sm"><button data-mode="hibernate" aria-pressed="${S.mode === 'hibernate'}">최대 절전 (켜기 가능)</button><button data-mode="shutdown" aria-pressed="${S.mode === 'shutdown'}">완전 종료</button></div></div>
-        <p class="pwhint">${S.mode === 'hibernate' ? '최대 절전은 꺼진 것과 거의 같고, 정한 시간에 프로그램이 컴퓨터를 켤 수 있어요. 처음 한 번 아래 <b>깨우기 시험</b>으로 이 컴퓨터에서 되는지 확인해 주세요.' : '완전 종료는 BIOS에서 켜는 시간(RTC 알람)을 설정해야 정해진 시간에 켜져요. 여기서 정한 켜는 시간은 최대 절전일 때만 쓰여요.'}</p>
+        <p class="pwhint">${S.mode === 'hibernate' ? '최대 절전은 꺼진 것과 거의 같고, 정한 시간에 프로그램이 컴퓨터를 켤 수 있어요. 직접 끌 때는 시작 메뉴 \'시스템 종료\' 대신 <b>전원 버튼</b>이나 바탕화면 <b>컴퓨터 끄기</b>를 써 주세요 (시스템 종료로 끄면 안 켜져요). 처음 한 번 아래 <b>깨우기 시험</b>으로 확인해 주세요.' : '⚠️ 완전 종료로 끄면 정한 시간에 <b>켜지지 않아요</b>. 자동으로 켜지게 하려면 <b>최대 절전</b>을 골라 주세요. (직접 끌 때도 시작 메뉴 \'시스템 종료\' 대신 전원 버튼이나 바탕화면 \'컴퓨터 끄기\'를 쓰면 다시 켜져요)'}</p>
         <div class="pwopt"><span>끄기 전 알림</span><select id="pcWarn">${[0, 5, 10, 15, 30].map(n => `<option value="${n}" ${S.warn_min === n ? 'selected' : ''}>${n ? n + '분 전' : '알림 없음'}</option>`).join('')}</select></div>
         <div class="pwopt"><span>공부 중이면</span><label class="pwchk"><input type="checkbox" id="pcProt" ${S.protect_study ? 'checked' : ''}>끝날 때까지 미루기</label>
           <select id="pcMax" ${S.protect_study ? '' : 'disabled'}>${[30, 60, 90, 120].map(n => `<option value="${n}" ${S.postpone_max === n ? 'selected' : ''}>최대 ${n}분</option>`).join('')}</select></div>

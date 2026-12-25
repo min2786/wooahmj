@@ -24,15 +24,21 @@
 <label class="rule"><small>너무 빠른 풀이는 포인트 없음 (한 문제 평균 2초보다 빠르면)</small><div><input id="cFast" type="checkbox" class="rchk"><span id="cFastTx">켜짐</span></div></label>
 <label class="rule"><small>🎮 인우: 오늘의 코스를 다 마쳐야 게임장 이용</small><div><input id="gLockI" type="checkbox" class="rchk"><span id="gLockITx">켜짐</span></div></label>
 <label class="rule"><small>🎮 아인: 오늘의 코스를 다 마쳐야 게임장 이용</small><div><input id="gLockA" type="checkbox" class="rchk"><span id="gLockATx">꺼짐</span></div></label></div>
-<h4 class="th4 rsub">🎮 하루 게임 판수 <b class="nb">새로</b></h4>
-<div class="rules"><label class="rule"><small>인우: 하루 게임 판수 제한</small><div><input id="gLimI" type="checkbox" class="rchk"><span id="gLimITx">꺼짐</span></div></label>
-<label class="rule"><small>아인: 하루 게임 판수 제한</small><div><input id="gLimA" type="checkbox" class="rchk"><span id="gLimATx">꺼짐</span></div></label>
-<label class="rule"><small>기본 판수 · 평일</small><div><input id="gWd" type="number" min="0" max="20" step="1"><span>판</span></div></label>
-<label class="rule"><small>기본 판수 · 주말</small><div><input id="gWe" type="number" min="0" max="20" step="1"><span>판</span></div></label>
-<label class="rule"><small>오늘의 코스를 다 하면</small><div><input id="gCb" type="number" min="0" max="10" step="1"><span>판 더</span></div></label>
-<label class="rule"><small>공부 시간 (코스·자유 공부 모두)</small><div><input id="gSm" type="number" min="5" max="60" step="5"><span>분마다 1판, 최대</span><input id="gSx" type="number" min="0" max="10" step="1"><span>판</span></div></label>
-<label class="rule"><small>주간 완주 보너스 (월~금 코스를 모두 마치면 토·일에)</small><div><input id="gWb" type="number" min="0" max="10" step="1"><span>판 더</span></div></label>
-<label class="rule"><small>하루 최대 (보너스를 모두 더해도)</small><div><input id="gMax" type="number" min="1" max="30" step="1"><span>판</span></div></label></div>
+<h4 class="th4 rsub">🎮 게임 판수 제한 <b class="nb">새로</b></h4>
+<div class="rules"><label class="rule"><small>인우: 게임 판수 제한</small><div><input id="gLimI" type="checkbox" class="rchk"><span id="gLimITx">꺼짐</span></div></label>
+<label class="rule"><small>아인: 게임 판수 제한</small><div><input id="gLimA" type="checkbox" class="rchk"><span id="gLimATx">꺼짐</span></div></label>
+<label class="rule"><small>첫 판을 시작한 때부터</small><div><input id="gWinH" type="number" min="1" max="24" step="1"><span>시간 동안</span><input id="gWinN" type="number" min="1" max="50" step="1"><span>판까지 (시간이 지나면 다시 채워져요)</span></div></label></div>
+<h4 class="th4 rsub">👧👦 아이별 기준 <b class="nb">새로</b></h4>
+<p class="lockn">비워 두면 위의 공통 기준을 따라요. 과제 포인트는 0.1P 단위로 넣을 수 있고, 0.5P가 모일 때마다 통장에 들어가요.</p>
+<div class="rules"><label class="rule"><small>인우: 과제(단원) 하나를 마치면</small><div><input id="kUnit_inwoo" type="number" min="0" max="10" step="0.1" placeholder="공통"><span>P 적립</span></div></label>
+<label class="rule"><small>인우: 코스 완주 보너스</small><div><input id="kBonus_inwoo" type="number" min="0" max="20" step="0.5" placeholder="공통"><span>P</span></div></label>
+<label class="rule"><small>인우: 하루에 공부로 받는 최대</small><div><input id="kCap_inwoo" type="number" min="0" max="100" step="0.5" placeholder="공통"><span>P</span></div></label>
+<label class="rule"><small>인우: 새 게임 한 판 (비우면 4P)</small><div><input id="kBig_inwoo" type="number" min="0" max="10" step="0.5" placeholder="4"><span>P 사용</span></div></label>
+<label class="rule"><small>아인: 과제(단원) 하나를 마치면</small><div><input id="kUnit_ain" type="number" min="0" max="10" step="0.1" placeholder="공통"><span>P 적립</span></div></label>
+<label class="rule"><small>아인: 코스 완주 보너스</small><div><input id="kBonus_ain" type="number" min="0" max="20" step="0.5" placeholder="공통"><span>P</span></div></label>
+<label class="rule"><small>아인: 하루에 공부로 받는 최대</small><div><input id="kCap_ain" type="number" min="0" max="100" step="0.5" placeholder="공통"><span>P</span></div></label>
+<label class="rule"><small>아인: 새 게임 한 판 (비우면 4P)</small><div><input id="kBig_ain" type="number" min="0" max="10" step="0.5" placeholder="4"><span>P 사용</span></div></label>
+</div>
 <div class="rulebar"><p class="lockn">보호자가 직접 준 포인트는 하루 한도에 포함되지 않아요.</p><button class="savebtn rsave" id="rSave">규칙 저장</button></div><div class="msg" id="rMsg"></div></section>
 <section class="card"><h3>📒 포인트 기록 <small class="logsub">최근 80개</small></h3><div class="logwrap"><table class="log"><thead><tr><th>언제</th><th>누가</th><th>내용</th><th>어디서</th><th class="r">변동</th><th class="r">잔액</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
 </div>

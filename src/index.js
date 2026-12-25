@@ -104,11 +104,11 @@ async function studyApi(req, env, path, u, ctx) {
     skillRecord(env, u.id, ctx, 'book', `${book}.${unit}`, [...Array(correct).fill(0).map(() => ({ ...sk, correct: true })),
       ...Array(total - correct).fill(0).map(() => ({ ...sk, correct: false }))]);
     const row = await env.DB.prepare('SELECT stars FROM progress WHERE user_id = ? AND book = ? AND unit = ?').bind(u.id, book, unit).first();
-    const rules0 = await pointRules(env), fast = TOO_FAST(rules0, seconds, total);
+    const rules0 = await pointRules(env, u.id), fast = TOO_FAST(rules0, seconds, total);
     const cm = !fast ? await courseMark(env, u, 'book', `${book}.${unit}`, stars) : { inCourse: false, free: false };
     const g = fast ? { gained_x2: 0, why: 'fast' } : cm.blocked ? { gained_x2: 0, why: 'course_first' }
       : stars >= 1 ? await grantStudy(env, u.id, book, unit, `${BOOK_NAMES[book]} ${unit}단원 완료`, cm.free) : { gained_x2: 0, why: 'stars' };
-    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
+    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env, u.id)]);
     return json({ ok: true, stars, best_stars: row.stars, unlocked_next: row.stars >= 1 && unit < BOOKS[book] ? unit + 1 : null,
       fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null, points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }
@@ -194,9 +194,19 @@ async function ttsForChild(req, env, ctx, u) {
 
 // ── 포인트 통장 (공부방·최씨네 게임장 공용, 0.5점 단위: amount_x2 1 = 0.5점) ─────────
 const KST_MIDNIGHT = () => Math.floor((Date.parse(kstDay() + 'T00:00:00Z') - 9 * 3600e3) / 1000);
-async function pointRules(env) {
+// 아이별 기준: unit_x10_<아이>(단원 완료, 0.1점 단위) · course_bonus_x2_<아이> · daily_cap_x2_<아이> · big_game_x2_<아이>(새 게임 한 판)
+// 없으면 공통 기준을 따름. uid를 주면 그 아이 기준으로 바꿔서 돌려줌
+const KID_RULE = /^(unit_x10|course_bonus_x2|daily_cap_x2|big_game_x2)_(inwoo|ain)$/;
+async function pointRules(env, uid = null) {
   const { results } = await env.DB.prepare('SELECT key, value FROM point_rules').all();
   const r = Object.fromEntries(results.map(x => [x.key, x.value]));
+  const extra = {}; for (const k in r) if (KID_RULE.test(k)) extra[k] = r[k];
+  const R = { ...extra, game_win_n: r.game_win_n ?? 10, game_win_h: r.game_win_h ?? 4, ...baseRules(r) };
+  if (!uid) return R;
+  const x10 = R['unit_x10_' + uid] ?? null;
+  return { ...R, unit_x10: x10, unit_x2: x10 != null ? x10 / 5 : R.unit_x2, course_bonus_x2: R['course_bonus_x2_' + uid] ?? R.course_bonus_x2, daily_cap_x2: R['daily_cap_x2_' + uid] ?? R.daily_cap_x2 };
+}
+function baseRules(r) {
   return { unit_x2: r.unit_x2 ?? 1, daily_cap_x2: r.daily_cap_x2 ?? 20, game_x2: r.game_x2 ?? 2, free_min: r.free_min ?? 10,
     course_on: r.course_on ?? 1, course_slots: r.course_slots ?? 3, course_bonus_x2: r.course_bonus_x2 ?? 4, challenge_x2: r.challenge_x2 ?? 1,
     free_cap_x2: r.free_cap_x2 ?? 6, fast_block: r.fast_block ?? 1, game_lock_inwoo: r.game_lock_inwoo ?? 0, game_lock_ain: r.game_lock_ain ?? 0,
@@ -215,19 +225,39 @@ async function pointSummary(env, uid) {
 // free=true: 코스 밖 '자유 공부' — ref가 free:로 시작하고, 자유 공부 하루 상한(free_cap_x2)도 넘지 않음
 async function grantPoints(env, uid, ref, reason, fixedX2 = null, free = false) {
   if (free) ref = 'free:' + ref;
+  const R = await pointRules(env, uid);
+  if (fixedX2 == null && R.unit_x10 != null) return grantTenths(env, uid, ref, reason, R, free);
   const r = await env.DB.prepare(`INSERT OR IGNORE INTO points_ledger (user_id, amount_x2, kind, source, reason, ref)
       SELECT ?1, MIN(COALESCE(?5, r.unit), r.cap - t.got, CASE WHEN ?6 THEN COALESCE(r.fcap, 6) - t.fgot ELSE 9999 END), 'study', 'wooahmj', ?2, ?3
-      FROM (SELECT (SELECT value FROM point_rules WHERE key = 'unit_x2') AS unit, (SELECT value FROM point_rules WHERE key = 'daily_cap_x2') AS cap,
+      FROM (SELECT (SELECT value FROM point_rules WHERE key = 'unit_x2') AS unit, ?7 AS cap,
                    (SELECT value FROM point_rules WHERE key = 'free_cap_x2') AS fcap) r,
            (SELECT COALESCE(SUM(amount_x2),0) AS got, COALESCE(SUM(CASE WHEN ref LIKE 'free:%' THEN amount_x2 END),0) AS fgot
               FROM points_ledger WHERE user_id = ?1 AND kind = 'study' AND created_at >= ?4) t
-      WHERE COALESCE(?5, r.unit) > 0 AND r.cap - t.got > 0 AND (NOT ?6 OR COALESCE(r.fcap, 6) - t.fgot > 0)`).bind(uid, reason, ref, KST_MIDNIGHT(), fixedX2, free ? 1 : 0).run();
+      WHERE COALESCE(?5, r.unit) > 0 AND r.cap - t.got > 0 AND (NOT ?6 OR COALESCE(r.fcap, 6) - t.fgot > 0)`).bind(uid, reason, ref, KST_MIDNIGHT(), fixedX2, free ? 1 : 0, R.daily_cap_x2).run();
   if (r.meta.changes) {
     const row = await env.DB.prepare('SELECT amount_x2 FROM points_ledger WHERE ref = ?').bind(ref).first();
     return { gained_x2: row.amount_x2, why: null };
   }
   const already = await env.DB.prepare('SELECT 1 FROM points_ledger WHERE ref = ?').bind(ref).first();
   return { gained_x2: 0, why: already ? 'already' : free ? 'free_cap' : 'cap' };
+}
+// 0.1점 단위 적립(아이별 unit_x10): 통장은 0.5점 단위라, 0.1점씩 모아 두었다가 0.5점이 찰 때마다 통장에 넣음
+// 예) 0.2점씩이면 다섯 번에 정확히 1점. 같은 ref는 한 번만 (0점 줄을 먼저 남겨서 중복을 막음)
+async function grantTenths(env, uid, ref, reason, R, free) {
+  const x10 = R.unit_x10;
+  if (!(x10 > 0)) return { gained_x2: 0, why: 'cap' };
+  const ins = await env.DB.prepare("INSERT OR IGNORE INTO points_ledger (user_id, amount_x2, kind, source, reason, ref) VALUES (?, 0, 'study', 'wooahmj', ?, ?)").bind(uid, reason, ref).run();
+  if (!ins.meta.changes) return { gained_x2: 0, why: 'already' };
+  const key = 'carry_x10_' + uid;
+  const row = await env.DB.prepare('INSERT INTO point_rules (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = value + excluded.value RETURNING value').bind(key, x10).first();
+  const want = Math.floor(row.value / 5);
+  const t = await env.DB.prepare("SELECT COALESCE(SUM(amount_x2),0) AS got, COALESCE(SUM(CASE WHEN ref LIKE 'free:%' THEN amount_x2 END),0) AS fgot FROM points_ledger WHERE user_id = ? AND kind = 'study' AND created_at >= ?").bind(uid, KST_MIDNIGHT()).first();
+  const room = Math.max(0, Math.min(R.daily_cap_x2 - t.got, free ? R.free_cap_x2 - t.fgot : 9999)), give = Math.min(want, room), carry = row.value - want * 5;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE point_rules SET value = ? WHERE key = ?').bind(carry, key),
+    env.DB.prepare('UPDATE points_ledger SET amount_x2 = ?, reason = ? WHERE ref = ?').bind(give, give || want ? reason : `${reason} (${x10 / 10}P 모으는 중)`, ref),
+  ]);
+  return { gained_x2: give, why: give ? null : want > room ? (free ? 'free_cap' : 'cap') : 'saving', unit_x10: x10, carry_x10: carry };
 }
 // 단원 완료: 같은 단원은 하루 한 번
 const grantStudy = (env, uid, book, unit, reason, free = false) => grantPoints(env, uid, `study:${uid}:${book}:${unit}:${kstDay()}`, reason, null, free);
@@ -291,7 +321,7 @@ async function pointsApi(req, env, path, u, ctx) {
   const m = req.method;
   if (path === '/api/points/me' && m === 'GET') {
     if (u.role === 'parent') return json({ error: 'child_only' }, 403);
-    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
+    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env, u.id)]);
     return json({ ...sum, ...rules });
   }
   if (!path.startsWith('/api/parent/')) return null;
@@ -518,8 +548,11 @@ async function pointsApi(req, env, path, u, ctx) {
   if (path === '/api/parent/rules' && m === 'PUT') {
     const b = await body(req), lim = { unit_x2: 20, daily_cap_x2: 200, game_x2: 20, free_min: 60, course_on: 1, course_slots: 4, course_bonus_x2: 40, challenge_x2: 20, free_cap_x2: 200, fast_block: 1, game_lock_inwoo: 1, game_lock_ain: 1,
       game_limit_inwoo: 1, game_limit_ain: 1, game_wd: 20, game_we: 20, game_course_bonus: 10, game_study_min: 60, game_study_max: 10, game_week_bonus: 10, game_max: 30 }, low = { free_min: 5, course_slots: 2, game_study_min: 5, game_max: 1 }, stmts = [];
+    Object.assign(lim, { game_win_n: 50, game_win_h: 24 }); Object.assign(low, { game_win_n: 1, game_win_h: 1 });
+    for (const kid of ['inwoo', 'ain']) Object.assign(lim, { ['unit_x10_' + kid]: 100, ['course_bonus_x2_' + kid]: 40, ['daily_cap_x2_' + kid]: 200, ['big_game_x2_' + kid]: 20 });
     for (const [k, max] of Object.entries(lim)) {
       if (b[k] === undefined) continue;
+      if (b[k] === null && KID_RULE.test(k)) { stmts.push(env.DB.prepare('DELETE FROM point_rules WHERE key = ?').bind(k)); continue; }   // 비우면 공통 기준으로
       const v = Number(b[k]);
       if (!Number.isInteger(v) || v < (low[k] ?? 0) || v > max) return json({ error: 'bad_request', field: k }, 400);
       stmts.push(env.DB.prepare('INSERT INTO point_rules (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, v));
@@ -644,7 +677,7 @@ async function buildCourse(env, u, n) {
 }
 // 오늘 코스: 엔진이 켜져 있을 때 처음 열면 만들고, 그날은 그대로 유지
 async function courseToday(env, u, { create = true } = {}) {
-  const rules = await pointRules(env), day = kstDay();
+  const rules = await pointRules(env, u.id), day = kstDay();
   if (!rules.course_on || u.role !== 'child' || !ENGINE_PROFILE[u.id]) return { required: false, reason: 'off', rules };
   let row = await env.DB.prepare('SELECT * FROM course_days WHERE user_id = ? AND day = ?').bind(u.id, day).first();
   if (!row && create) {
@@ -1065,12 +1098,12 @@ async function engineStudyApi(req, env, path, u, ctx) {
     if (first && Array.isArray(b.signals)) signalRecord(env, u.id, ctx, kind, set, keys, b.signals);
     const key = kind === 'math' ? set.meta.topic : kind === 'kor' ? set.meta.standard_key : kind === 'dict' ? 'dict' : kind === 'play' ? `${set.meta.subject}.${set.meta.unit}`
       : kind === 'diag' ? 'math' : kind === 'retry' ? 'retry' : kind === 'speak' ? 'speak' : set.meta.unit;
-    const rules0 = await pointRules(env), fast = TOO_FAST(rules0, Math.floor(Date.now() / 1000) - set.created_at, total);
+    const rules0 = await pointRules(env, u.id), fast = TOO_FAST(rules0, Math.floor(Date.now() / 1000) - set.created_at, total);
     const cm = first && !fast ? await courseMark(env, u, kind, key, stars) : { inCourse: false, free: false };
     // 같은 주제는 하루 한 번만 포인트 · 너무 빨리 끝내면 포인트 없음 · 코스 밖은 자유 공부 상한
     const g = fast ? { gained_x2: 0, why: 'fast' } : cm.blocked ? { gained_x2: 0, why: 'course_first' }
       : stars >= 1 ? await grantPoints(env, u.id, `study:${u.id}:${kind}:${key}:${kstDay()}`, `${title} 완료`, null, cm.free) : { gained_x2: 0, why: 'stars' };
-    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
+    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env, u.id)]);
     return json({ ok: true, stars, correct, total, title, fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null,
       points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }
@@ -1220,11 +1253,11 @@ async function engineStudyApi(req, env, path, u, ctx) {
       .bind(u.id, set.id, i, a.title, a.domain_ko, JSON.stringify(a.indicators)).run();
     if (ins.meta.changes && a.domain) skillRecord(env, u.id, ctx, 'nuri', null, [{ skill_id: 'nuri.' + a.domain, label: a.domain_ko || a.domain, correct: true, answer: a.title.slice(0, 60) }]);
     if (ins.meta.changes) await env.DB.prepare(`INSERT INTO study_days (user_id, day, seconds) VALUES (?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET seconds = seconds + excluded.seconds`).bind(u.id, kstDay(), seconds).run();
-    const rules0 = await pointRules(env), fast = !!rules0.fast_block && seconds < 15;   // 놀이는 15초도 안 돼 끝내면 포인트 없음
+    const rules0 = await pointRules(env, u.id), fast = !!rules0.fast_block && seconds < 15;   // 놀이는 15초도 안 돼 끝내면 포인트 없음
     const cm = ins.meta.changes && !fast ? await courseMark(env, u, 'nuri', null, null) : { inCourse: false, free: false };
     const g = fast ? { gained_x2: 0, why: 'fast' } : cm.blocked ? { gained_x2: 0, why: 'course_first' }
-      : await grantPoints(env, u.id, `nuri:${u.id}:${set.id}:${i}`, `놀이 완료 · ${a.title}`, NURI_X2, cm.free);
-    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env)]);
+      : await grantPoints(env, u.id, `nuri:${u.id}:${set.id}:${i}`, `놀이 완료 · ${a.title}`, rules0.unit_x10 != null ? null : NURI_X2, cm.free);   // 아이별 기준이 있으면 놀이도 그 기준으로
+    const [sum, rules] = await Promise.all([pointSummary(env, u.id), pointRules(env, u.id)]);
     return json({ ok: true, fast, course: cm.course || null, course_bonus: cm.bonus || null, challenge: cm.challenge || null,
       points: { ...g, ...sum, daily_cap_x2: rules.daily_cap_x2 } });
   }

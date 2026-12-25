@@ -44,8 +44,9 @@
     $('cOn').checked = !!R.course_on; $('cSlots').value = R.course_slots; $('cBonus').value = R.course_bonus_x2 / 2; $('cChal').value = R.challenge_x2 / 2;
     $('cFree').value = R.free_cap_x2 / 2; $('cFast').checked = !!R.fast_block;
     $('gLockI').checked = !!R.game_lock_inwoo; $('gLockA').checked = !!R.game_lock_ain;
-    $('gLimI').checked = !!R.game_limit_inwoo; $('gLimA').checked = !!R.game_limit_ain; $('gWd').value = R.game_wd; $('gWe').value = R.game_we; $('gCb').value = R.game_course_bonus;
-    $('gSm').value = R.game_study_min; $('gSx').value = R.game_study_max; $('gWb').value = R.game_week_bonus; $('gMax').value = R.game_max; syncChk();
+    $('gLimI').checked = !!R.game_limit_inwoo; $('gLimA').checked = !!R.game_limit_ain; $('gWinH').value = R.game_win_h ?? 4; $('gWinN').value = R.game_win_n ?? 10;
+    for (const k of ['inwoo', 'ain']) for (const [id, key, div] of KIDF) { const v = R[key + '_' + k]; $(id + '_' + k).value = v == null ? '' : v / div; }
+    syncChk();
     $('logBody').innerHTML = data.log.map(l => {
       const src = l.kind === 'parent' ? 'parent' : l.source, label = l.kind === 'parent' ? '보호자' : SRC[l.source] || l.source;
       return `<tr><td>${when(l.created_at)}</td><td>${esc(l.name)}</td><td>${esc(l.reason || '')}</td><td><span class="src ${src}">${label}</span></td>
@@ -53,6 +54,7 @@
     }).join('') || '<tr><td colspan="6" style="text-align:center;color:#8b4d37;padding:24px">아직 포인트 기록이 없어요</td></tr>';
   }
 
+  const KIDF = [['kUnit', 'unit_x10', 10], ['kBonus', 'course_bonus_x2', 2], ['kCap', 'daily_cap_x2', 2], ['kBig', 'big_game_x2', 2]];   // 아이별 기준 칸
   async function adjust(k, amt, card) {
     const why = (reason[k] ?? '칭찬').slice(0, 40), name = data.kids.find(x => x.id === k)?.name || '';
     card.querySelectorAll('[data-a]').forEach(b => b.disabled = true);
@@ -78,7 +80,8 @@
     Object.assign(body, { course_slots: cs, course_on: $('cOn').checked ? 1 : 0, fast_block: $('cFast').checked ? 1 : 0,
       game_lock_inwoo: $('gLockI').checked ? 1 : 0, game_lock_ain: $('gLockA').checked ? 1 : 0,
       game_limit_inwoo: $('gLimI').checked ? 1 : 0, game_limit_ain: $('gLimA').checked ? 1 : 0 });
-    const gi = { game_wd: 'gWd', game_we: 'gWe', game_course_bonus: 'gCb', game_study_min: 'gSm', game_study_max: 'gSx', game_week_bonus: 'gWb', game_max: 'gMax' };
+    const gi = { game_win_h: 'gWinH', game_win_n: 'gWinN' };
+    for (const k of ['inwoo', 'ain']) for (const [id, key, mul] of KIDF) { const raw = $(id + '_' + k).value.trim(); if (raw === '') { body[key + '_' + k] = null; continue; } const v = Math.round(parseFloat(raw) * mul); if (!Number.isFinite(v) || v < 0) { m.className = 'msg'; m.textContent = '아이별 기준은 0 이상의 숫자로 넣어 주세요'; return; } body[key + '_' + k] = v; }
     for (const [k, id] of Object.entries(gi)) { const v = Number($(id).value); if (!Number.isInteger(v)) { m.className = 'msg'; m.textContent = '게임 판수는 정수로 넣어 주세요'; return; } body[k] = v; }
     const r = await Auth.call('/api/parent/rules', { method: 'PUT', body });
     if (r.status === 401) return Auth.expired();

@@ -349,6 +349,7 @@
       e.hidden = false; e.className = 'earn' + (P.gained_x2 ? '' : ' off');
       e.innerHTML = P.gained_x2 ? `⭐ +${f(P.gained_x2)}P 받았어요! <small>오늘 ${f(P.today_x2)} / ${f(P.daily_cap_x2)}P</small>`
         : P.why === 'cap' ? `🌙 오늘 받을 포인트를 다 모았어요! <small>내일 또 받을 수 있어요 (${f(P.today_x2)} / ${f(P.daily_cap_x2)}P)</small>`
+        : P.why === 'saving' ? `🐷 +${(P.unit_x10 || 0) / 10}P 모았어요! <small>0.5P가 모이면 통장에 들어가요 (지금 ${(P.carry_x10 || 0) / 10}P)</small>`
         : P.why === 'already' ? `🔁 이 단원 포인트는 오늘 이미 받았어요 <small>다른 단원을 마치면 또 받아요</small>`
         : P.why === 'fast' ? '🐢 너무 빨리 풀었어요 <small>천천히 다시 풀면 포인트를 받아요</small>'
         : P.why === 'course_first' ? '🗺️ 오늘의 코스를 먼저 마치면 포인트를 받아요'
@@ -1041,6 +1042,7 @@
     e.hidden = false; e.className = 'earn' + (P.gained_x2 ? '' : ' off');
     e.innerHTML = P.gained_x2 ? `⭐ +${f(P.gained_x2)}P 받았어요! <small>오늘 ${f(P.today_x2)} / ${f(P.daily_cap_x2)}P</small>`
       : P.why === 'cap' ? `🌙 오늘 받을 포인트를 다 모았어요! <small>내일 또 받을 수 있어요 (${f(P.today_x2)} / ${f(P.daily_cap_x2)}P)</small>`
+      : P.why === 'saving' ? `🐷 +${(P.unit_x10 || 0) / 10}P 모았어요! <small>0.5P가 모이면 통장에 들어가요 (지금 ${(P.carry_x10 || 0) / 10}P)</small>`
       : P.why === 'already' ? '🔁 이 주제 포인트는 오늘 이미 받았어요 <small>다른 주제를 하면 또 받아요</small>'
       : P.why === 'fast' ? '🐢 너무 빨리 풀었어요 <small>천천히 다시 풀면 포인트를 받아요</small>'
       : P.why === 'course_first' ? '🗺️ 오늘의 코스를 먼저 마치면 포인트를 받아요'

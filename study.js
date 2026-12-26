@@ -353,6 +353,8 @@
         : P.why === 'already' ? `🔁 이 단원 포인트는 오늘 이미 받았어요 <small>다른 단원을 마치면 또 받아요</small>`
         : P.why === 'fast' ? '🐢 너무 빨리 풀었어요 <small>천천히 다시 풀면 포인트를 받아요</small>'
         : P.why === 'course_first' ? '🗺️ 오늘의 코스를 먼저 마치면 포인트를 받아요'
+        : P.why === 'course_done' ? '🗺️ 오늘의 코스를 모두 마쳤어요!'
+      : P.why === 'course_total' ? '🗺️ 코스 한 칸을 마쳤어요! <small>오늘의 코스를 다 마치면 포인트를 한 번에 받아요</small>'
         : P.why === 'free_cap' ? '🌙 오늘 자유 공부 포인트를 다 모았어요 <small>내일 또 받아요</small>'
         : `별 1개 이상 받으면 포인트를 받아요 <small>5문제 이상 맞혀 봐요</small>`;
     } else e.hidden = true;
@@ -1046,6 +1048,8 @@
       : P.why === 'already' ? '🔁 이 주제 포인트는 오늘 이미 받았어요 <small>다른 주제를 하면 또 받아요</small>'
       : P.why === 'fast' ? '🐢 너무 빨리 풀었어요 <small>천천히 다시 풀면 포인트를 받아요</small>'
       : P.why === 'course_first' ? '🗺️ 오늘의 코스를 먼저 마치면 포인트를 받아요'
+      : P.why === 'course_done' ? '🗺️ 오늘의 코스를 모두 마쳤어요!'
+      : P.why === 'course_total' ? '🗺️ 코스 한 칸을 마쳤어요! <small>오늘의 코스를 다 마치면 포인트를 한 번에 받아요</small>'
       : P.why === 'free_cap' ? '🌙 오늘 자유 공부 포인트를 다 모았어요 <small>내일 또 받아요</small>' : low;
   }
 
